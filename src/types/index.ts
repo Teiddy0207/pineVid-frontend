@@ -1,0 +1,38 @@
+export type Role = 'viewer' | 'streamer'
+
+export type ViewMode =
+  | 'home'
+  | 'watch'
+  | 'channels'
+  | 'auth'
+  | 'profile'
+  | 'dashboard'
+  | 'upload'
+  | 'live-settings'
+  | 'videos'
+
+export interface VideoItem {
+  id: string
+  title: string
+  creator: string
+  avatar: string
+  image: string
+  views: string
+  time: string
+  duration: string
+  category: string
+  live?: boolean
+  viewers?: string
+}
+
+export interface ChannelItem {
+  name: string
+  handle: string
+  avatar: string
+  followers: string
+  live: boolean
+  category: string
+  color: string
+}
+
+export type JobStatusType = 'Complete' | 'Transcoding' | 'Queued' | string

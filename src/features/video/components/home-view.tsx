@@ -1,0 +1,103 @@
+'use client'
+
+import React from 'react'
+import { useRouter } from 'next/navigation'
+import { Play, Users } from 'lucide-react'
+import { images, liveStreams, videos } from '@/src/lib/mock-data'
+import { VideoCard } from '@/src/components/common/video-card'
+import { SectionTitle } from '@/src/components/common/section-title'
+import { LiveBadge } from '@/src/components/common/live-badge'
+
+export function HomeView() {
+  const router = useRouter()
+
+  const handleWatch = (id: string) => {
+    router.push(`/watch/${id}`)
+  }
+
+  return (
+    <div className="home-view">
+      <section className="hero">
+        <img src={images.space} alt="Exploring the edge of the universe" />
+        <div className="hero-shade" />
+        <div className="hero-content">
+          <span className="eyebrow hero-eyebrow">Featured live stream</span>
+          <h1>
+            Go further.
+            <br />
+            <em>Look closer.</em>
+          </h1>
+          <p>Join Luna Chen as she explores the mysteries hiding beyond our atmosphere.</p>
+          <div className="hero-actions">
+            <button
+              className="coral-button"
+              onClick={() => handleWatch(liveStreams[0].id)}
+            >
+              <Play size={16} fill="currentColor" /> Watch live
+            </button>
+            <button
+              className="glass-button"
+              onClick={() => router.push('/channels')}
+            >
+              <Users size={16} /> Explore channels
+            </button>
+          </div>
+        </div>
+        <div className="hero-meta">
+          <LiveBadge />
+          <span>24.8K viewers</span>
+          <span>Science</span>
+        </div>
+      </section>
+
+      <section>
+        <SectionTitle
+          eyebrow="Happening now"
+          title="Live channels"
+          action="View all"
+          onActionClick={() => router.push('/channels')}
+        />
+        <div className="live-grid">
+          {liveStreams.map((item) => (
+            <VideoCard
+              key={item.id}
+              item={item}
+              onClick={() => handleWatch(item.id)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <SectionTitle
+          eyebrow="Curated for you"
+          title="Fresh from the community"
+          action="Browse all"
+        />
+        <div className="video-grid">
+          {videos.map((item) => (
+            <VideoCard
+              key={item.id}
+              item={item}
+              onClick={() => handleWatch(item.id)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="categories">
+        <SectionTitle eyebrow="Find your thing" title="Browse categories" />
+        <div className="category-row">
+          {['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle'].map(
+            (cat, i) => (
+              <button key={cat} className={`category-tile cat-${i}`}>
+                <span>{cat}</span>
+                <small>{[128, 84, 62, 49, 36, 28][i]} channels live</small>
+              </button>
+            )
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
