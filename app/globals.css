@@ -167,9 +167,19 @@
 @media (max-width: 880px) {
   .mobile-menu { display: flex !important; align-items: center; justify-content: center; width: 40px; height: 40px; }
 }
-
+.mobile-featured-card { display: none; }
 
 @media (max-width: 768px) {
+  .watch-view { padding-top: 10px; }
+  .player { aspect-ratio: 16/9; margin: 0 -14px; border-radius: 0; }
+  .mobile-watch-tabs { display: flex; gap: 10px; margin: 14px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .mobile-watch-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border: 1px solid var(--border); background: var(--muted); color: var(--muted-foreground); border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .mobile-watch-tabs button.active { color: #ffffff; border-color: #ff4757; background: rgba(255, 71, 87, 0.15); }
+  .watch-title { flex-direction: column; gap: 12px; }
+  .watch-title h1 { font-size: 20px; }
+  .watch-actions { width: 100%; justify-content: flex-start; }
+  .watch-actions button { flex: 1; justify-content: center; height: 38px; }
+  .hide-mobile { display: none !important; }
   .stream-header { height: 56px; padding: 0 14px; gap: 10px; justify-content: space-between; }
   .mobile-menu { display: flex !important; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; background: none; color: var(--foreground); }
   .main-nav { display: none !important; }
@@ -179,7 +189,21 @@
   .role-switch { display: none !important; }
   
   .stream-main { padding: 0 14px 100px; }
-  .home-view { margin-top: 14px; }
+  .home-view { margin-top: 10px; }
+
+  .hero-desktop { display: none !important; }
+
+  .mobile-featured-card { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--card); border: 1px solid var(--border); margin: 10px 0 24px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+  .mobile-featured-thumb { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #000; cursor: pointer; }
+  .mobile-featured-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+  .mobile-featured-thumb:hover img { transform: scale(1.03); }
+  .mobile-featured-badge { position: absolute; top: 10px; left: 10px; z-index: 2; }
+  .mobile-featured-viewers { position: absolute; bottom: 10px; right: 10px; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(4px); color: #fff; font-size: 10px; font-weight: 600; padding: 4px 8px; border-radius: 6px; z-index: 2; }
+  .mobile-featured-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .mobile-featured-tag { color: var(--primary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .mobile-featured-body h2 { font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.3; cursor: pointer; margin: 0; }
+  .mobile-featured-body p { color: var(--muted-foreground); font-size: 12px; margin: 0 0 6px; }
+  .mobile-watch-btn { width: 100%; height: 42px; justify-content: center; font-size: 13px; font-weight: 700; border-radius: 10px; }
 
   .hero { position: relative; min-height: 280px; padding: 22px 16px; border-radius: 16px; margin: 0 0 28px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
   .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
@@ -205,8 +229,3 @@
   .hero h1 { font-size: 22px; }
   .hero-actions { flex-direction: column; }
 }
-
-
-
-
-

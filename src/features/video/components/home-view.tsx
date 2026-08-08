@@ -43,7 +43,8 @@ export function HomeView() {
 
   return (
     <div className="home-view">
-      <section className="hero">
+      {/* Desktop Hero Banner */}
+      <section className="hero hero-desktop">
         <img src={images.space} alt="Exploring the edge of the universe" />
         <div className="hero-shade" />
         <div className="hero-content">
@@ -73,6 +74,30 @@ export function HomeView() {
           <LiveBadge />
           <span>24.8K viewers</span>
           <span>Science</span>
+        </div>
+      </section>
+
+      {/* Mobile Native Featured Card */}
+      <section className="mobile-featured-card">
+        <div className="mobile-featured-thumb" onClick={() => handleWatch(mockLiveStreams[0].id)}>
+          <img src={images.space} alt="Exploring the edge of the universe" />
+          <div className="mobile-featured-badge">
+            <LiveBadge />
+          </div>
+          <span className="mobile-featured-viewers">24.8K viewers</span>
+        </div>
+        <div className="mobile-featured-body">
+          <div className="mobile-featured-tag">Featured stream</div>
+          <h2 onClick={() => handleWatch(mockLiveStreams[0].id)}>
+            Exploring the edge of the universe
+          </h2>
+          <p>Luna Chen · Science</p>
+          <button
+            className="coral-button mobile-watch-btn"
+            onClick={() => handleWatch(mockLiveStreams[0].id)}
+          >
+            <Play size={16} fill="currentColor" /> Watch stream now
+          </button>
         </div>
       </section>
 
