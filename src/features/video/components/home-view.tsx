@@ -1,15 +1,41 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Play, Users } from 'lucide-react'
-import { images, liveStreams, videos } from '@/src/lib/mock-data'
+import { images, liveStreams as mockLiveStreams, videos as mockVideos } from '@/src/lib/mock-data'
 import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
+import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { livestreamApi } from '@/src/lib/api/livestream'
+import { VideoItem } from '@/src/types'
 
 export function HomeView() {
   const router = useRouter()
+  const [videoItems, setVideoItems] = useState<VideoItem[]>(mockVideos)
+
+  useEffect(() => {
+    videoApi
+      .getPublicVideos(1, 10)
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
+            id: v.id,
+            title: v.title,
+            creator: 'Streamer Pro',
+            avatar: 'SP',
+            image: v.thumbnail_url || images.space,
+            views: `${v.views} views`,
+            time: 'Just now',
+            duration: v.duration || '12:45',
+            category: v.category || 'Science',
+          }))
+          setVideoItems(mapped)
+        }
+      })
+      .catch((err) => console.error('Failed to load backend videos:', err))
+  }, [])
 
   const handleWatch = (id: string) => {
     router.push(`/watch/${id}`)
@@ -31,7 +57,7 @@ export function HomeView() {
           <div className="hero-actions">
             <button
               className="coral-button"
-              onClick={() => handleWatch(liveStreams[0].id)}
+              onClick={() => handleWatch(mockLiveStreams[0].id)}
             >
               <Play size={16} fill="currentColor" /> Watch live
             </button>
@@ -58,7 +84,7 @@ export function HomeView() {
           onActionClick={() => router.push('/channels')}
         />
         <div className="live-grid">
-          {liveStreams.map((item) => (
+          {mockLiveStreams.map((item) => (
             <VideoCard
               key={item.id}
               item={item}
@@ -75,7 +101,7 @@ export function HomeView() {
           action="Browse all"
         />
         <div className="video-grid">
-          {videos.map((item) => (
+          {videoItems.map((item) => (
             <VideoCard
               key={item.id}
               item={item}

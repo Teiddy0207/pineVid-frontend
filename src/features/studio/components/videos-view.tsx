@@ -1,13 +1,36 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, ChevronDown, Eye, Edit3, MoreHorizontal } from 'lucide-react'
-import { videos } from '@/src/lib/mock-data'
+import { videos as mockVideos, images } from '@/src/lib/mock-data'
 import { StatusTag } from '@/src/components/common/status-tag'
+import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 
 export function VideosView() {
   const router = useRouter()
+  const [studioVideos, setStudioVideos] = useState<any[]>(mockVideos)
+
+  useEffect(() => {
+    videoApi
+      .getStudioVideos(1, 10)
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped = res.data.map((v: BackendVideoResponse) => ({
+            id: v.id,
+            title: v.title,
+            category: v.category || 'General',
+            image: v.thumbnail_url || images.space,
+            duration: v.duration || '00:00',
+            time: new Date(v.created_at).toLocaleDateString(),
+            status: v.status.charAt(0).toUpperCase() + v.status.slice(1),
+            views: `${v.views} views`,
+          }))
+          setStudioVideos(mapped)
+        }
+      })
+      .catch((err) => console.error('Failed to fetch studio videos:', err))
+  }, [])
 
   return (
     <div className="content-view">
@@ -26,13 +49,13 @@ export function VideosView() {
         <div className="video-manager-head">
           <div className="manager-tabs">
             <button className="active">
-              All videos <span>12</span>
+              All videos <span>{studioVideos.length}</span>
             </button>
             <button>
-              Published <span>9</span>
+              Published <span>{studioVideos.filter(v => v.status === 'Complete').length}</span>
             </button>
             <button>
-              Processing <span>3</span>
+              Processing <span>{studioVideos.filter(v => v.status === 'Processing').length}</span>
             </button>
           </div>
           <button className="filter-button">
@@ -41,7 +64,7 @@ export function VideosView() {
         </div>
 
         <div className="job-list">
-          {videos.map((v) => (
+          {studioVideos.map((v) => (
             <div className="job-row" key={v.id}>
               <div className="job-thumb">
                 <img src={v.image} alt="" />
@@ -53,7 +76,7 @@ export function VideosView() {
                   {v.category} · Uploaded {v.time}
                 </small>
               </div>
-              <StatusTag status="Complete" />
+              <StatusTag status={v.status || 'Complete'} />
               <span className="job-views">
                 <Eye size={14} /> {v.views}
               </span>

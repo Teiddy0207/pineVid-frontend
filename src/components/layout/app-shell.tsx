@@ -1,18 +1,35 @@
 'use client'
 
-import React, { useState } from 'react'
-import Link from 'next/link'
+import React, { useEffect, useState } from 'react'
 import { Header } from './header'
 import { MobileNav } from './mobile-nav'
 import { Role } from '@/src/types'
-import { Eye, Video } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { Eye, Video, LogOut, LogIn } from 'lucide-react'
+import { useRouter, usePathname } from 'next/navigation'
+import { authApi } from '@/src/lib/api/auth'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<Role>('viewer')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const router = useRouter()
+  const pathname = usePathname()
   const isStudio = role === 'streamer'
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    setIsLoggedIn(!!token)
+  }, [pathname])
+
+  const handleAuthAction = () => {
+    if (isLoggedIn) {
+      authApi.logout()
+      setIsLoggedIn(false)
+      router.push('/login')
+    } else {
+      router.push('/login')
+    }
+  }
 
   return (
     <div className="stream-shell">
@@ -25,33 +42,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
         role={role}
+        setRole={setRole}
       />
       <main className="stream-main">{children}</main>
-
-      <div className="demo-role">
-        <button
-          className={!isStudio ? 'active' : ''}
-          onClick={() => {
-            setRole('viewer')
-            router.push('/')
-          }}
-        >
-          <Eye size={14} /> Viewer
-        </button>
-        <button
-          className={isStudio ? 'active' : ''}
-          onClick={() => {
-            setRole('streamer')
-            router.push('/dashboard')
-          }}
-        >
-          <Video size={14} /> Streamer
-        </button>
-      </div>
-
-      <Link href="/login" className="sign-in-float">
-        Sign in
-      </Link>
     </div>
   )
 }

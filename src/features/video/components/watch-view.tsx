@@ -1,8 +1,8 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, Heart, Share2 } from 'lucide-react'
+import { ChevronLeft, Heart, Share2, Bookmark, MessageSquare, Info } from 'lucide-react'
 import { VideoItem } from '@/src/types'
 import { liveStreams, videos } from '@/src/lib/mock-data'
 import { Player } from '@/src/components/common/player'
@@ -20,6 +20,9 @@ export function WatchView({ id }: WatchViewProps) {
   const router = useRouter()
   const allMedia = [...liveStreams, ...videos]
   const item: VideoItem = allMedia.find((v) => v.id === id) || liveStreams[0]
+  const [liked, setLiked] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [activeMobileTab, setActiveMobileTab] = useState<'details' | 'chat'>('details')
 
   return (
     <div className="watch-view">
@@ -28,9 +31,25 @@ export function WatchView({ id }: WatchViewProps) {
       </button>
 
       <div className="watch-grid">
-        <div>
+        <div className="watch-main-col">
           <Player item={item} />
-          <div className="watch-info">
+          
+          <div className="mobile-watch-tabs">
+            <button
+              className={activeMobileTab === 'details' ? 'active' : ''}
+              onClick={() => setActiveMobileTab('details')}
+            >
+              <Info size={15} /> Details
+            </button>
+            <button
+              className={activeMobileTab === 'chat' ? 'active' : ''}
+              onClick={() => setActiveMobileTab('chat')}
+            >
+              <MessageSquare size={15} /> Live Chat
+            </button>
+          </div>
+
+          <div className={`watch-info ${activeMobileTab === 'chat' ? 'hide-mobile' : ''}`}>
             <div className="watch-title">
               <div>
                 <div className="watch-kicker">
@@ -40,11 +59,20 @@ export function WatchView({ id }: WatchViewProps) {
                 <p>{item.views} views · Started 2 hours ago</p>
               </div>
               <div className="watch-actions">
-                <button>
-                  <Heart size={17} /> Like
+                <button
+                  className={liked ? 'active-action' : ''}
+                  onClick={() => setLiked(!liked)}
+                >
+                  <Heart size={16} fill={liked ? 'currentColor' : 'none'} /> {liked ? 'Liked' : 'Like'}
                 </button>
-                <button>
-                  <Share2 size={17} /> Share
+                <button
+                  className={saved ? 'active-action' : ''}
+                  onClick={() => setSaved(!saved)}
+                >
+                  <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved' : 'Save'}
+                </button>
+                <button onClick={() => navigator.clipboard?.writeText?.(window.location.href)}>
+                  <Share2 size={16} /> Share
                 </button>
               </div>
             </div>
@@ -65,7 +93,9 @@ export function WatchView({ id }: WatchViewProps) {
           </div>
         </div>
 
-        <ChatPanel />
+        <div className={`watch-chat-col ${activeMobileTab === 'details' ? 'hide-mobile' : ''}`}>
+          <ChatPanel />
+        </div>
       </div>
 
       <section className="related">

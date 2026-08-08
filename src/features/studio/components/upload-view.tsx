@@ -4,11 +4,16 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, UploadCloud, Check, ChevronRight } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
+import { videoApi } from '@/src/lib/api/video'
 
 export function UploadView() {
   const router = useRouter()
   const [progress, setProgress] = useState(0)
   const [uploaded, setUploaded] = useState(false)
+  const [title, setTitle] = useState('The quiet art of making a great film')
+  const [description, setDescription] = useState('A short film about the details that make a story feel alive.')
+  const [category, setCategory] = useState('Film')
+  const [loading, setLoading] = useState(false)
 
   const handleUpload = () => {
     if (!progress) {
@@ -17,6 +22,28 @@ export function UploadView() {
         setProgress(100)
         setUploaded(true)
       }, 1200)
+    }
+  }
+
+  const handlePublish = async () => {
+    setLoading(true)
+    try {
+      const uploadRes = await videoApi.createUploadUrl({
+        title,
+        description,
+        category,
+        file_name: 'video_file.mp4',
+      })
+
+      await videoApi.confirmUpload(uploadRes.video_id)
+      await videoApi.publishVideo(uploadRes.video_id)
+
+      router.push('/videos')
+    } catch (err) {
+      console.error('Failed to publish video:', err)
+      alert('Failed to publish video to backend.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -69,11 +96,11 @@ export function UploadView() {
 
           <label className="field">
             Title
-            <input defaultValue="The quiet art of making a great film" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className="field">
             Description
-            <textarea defaultValue="A short film about the details that make a story feel alive." />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
         </div>
 
@@ -90,10 +117,12 @@ export function UploadView() {
             </label>
             <label className="field">
               Category
-              <select defaultValue="Film">
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option>Film</option>
                 <option>Music</option>
                 <option>Travel</option>
+                <option>Science</option>
+                <option>Gaming</option>
               </select>
             </label>
             <label className="check-field">
@@ -103,9 +132,10 @@ export function UploadView() {
 
           <button
             className="coral-button full-button"
-            onClick={() => router.push('/videos')}
+            onClick={handlePublish}
+            disabled={loading}
           >
-            Publish video <ChevronRight size={16} />
+            {loading ? 'Publishing...' : 'Publish video'} <ChevronRight size={16} />
           </button>
         </aside>
       </div>

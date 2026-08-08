@@ -1,14 +1,20 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { channels, liveStreams } from '@/src/lib/mock-data'
 import { Avatar } from '@/src/components/common/avatar'
 import { LiveBadge } from '@/src/components/common/live-badge'
 
 export function ChannelsView() {
   const router = useRouter()
+  const [selectedCategory, setSelectedCategory] = useState('All')
+  const categories = ['All', 'Gaming', 'Science', 'Music', 'Travel', 'Film']
+
+  const filteredChannels = selectedCategory === 'All' 
+    ? channels 
+    : channels.filter((c) => c.category === selectedCategory || (selectedCategory === 'Science' && c.name.includes('Luna')))
 
   return (
     <div className="content-view">
@@ -18,13 +24,33 @@ export function ChannelsView() {
           <h1>Channels</h1>
           <p>Find your next favorite creator.</p>
         </div>
-        <button className="filter-button">
-          All categories <ChevronDown size={15} />
-        </button>
+      </div>
+
+      <div className="category-filter-pills" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px', marginBottom: '24px' }}>
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setSelectedCategory(cat)}
+            style={{
+              padding: '7px 16px',
+              borderRadius: '20px',
+              border: '1px solid ' + (selectedCategory === cat ? '#ff4757' : 'var(--border)'),
+              background: selectedCategory === cat ? 'rgba(255,71,87,0.15)' : 'var(--muted)',
+              color: selectedCategory === cat ? '#ffffff' : 'var(--muted-foreground)',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            {cat}
+          </button>
+        ))}
       </div>
 
       <div className="channel-grid">
-        {channels.map((channel) => (
+        {filteredChannels.map((channel) => (
           <article className="channel-card" key={channel.name}>
             <div className={`channel-cover cover-${channel.color}`} />
             <div className="channel-body">

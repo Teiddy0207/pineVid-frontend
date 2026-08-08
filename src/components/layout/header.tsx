@@ -1,11 +1,12 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Sparkles, Menu, Search, Bell, Video, UserRound } from 'lucide-react'
+import { Sparkles, Menu, Search, Bell, Video } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { Role } from '@/src/types'
+import { authApi, UserProfile } from '@/src/lib/api/auth'
 
 interface HeaderProps {
   role: Role
@@ -17,23 +18,42 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
   const isStudio = role === 'streamer'
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    if (token) {
+      authApi
+        .getProfile()
+        .then((data) => setProfile(data))
+        .catch(() => setProfile(null))
+    }
+  }, [])
+
+  const avatarText = profile?.username
+    ? profile.username.slice(0, 2).toUpperCase()
+    : 'U'
+
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
 
   return (
     <header className="stream-header">
-      <button
-        className="mobile-menu"
-        onClick={onOpenMobileNav}
-        aria-label="Open menu"
-      >
-        <Menu size={21} />
-      </button>
+      <div className="header-left">
+        <button
+          className="mobile-menu"
+          onClick={onOpenMobileNav}
+          aria-label="Open menu"
+        >
+          <Menu size={21} />
+        </button>
 
-      <Link href="/" className="wordmark">
-        <span>
-          <Sparkles size={17} />
-        </span>
-        streamly
-      </Link>
+        <Link href="/" className="wordmark">
+          <span>
+            <Sparkles size={17} />
+          </span>
+          PipeVid
+        </Link>
+      </div>
 
       <nav className="main-nav">
         <Link href="/" className={pathname === '/' ? 'active' : ''}>
@@ -45,13 +65,20 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <button type="button">Categories</button>
       </nav>
 
-      <div className="header-search">
+      <div className={`header-search ${mobileSearchOpen ? 'mobile-active' : ''}`}>
         <Search size={16} />
         <input placeholder="Search videos, channels..." />
         <kbd>/</kbd>
       </div>
 
       <div className="header-actions">
+        <button
+          className="mobile-search-btn"
+          onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+          aria-label="Search"
+        >
+          <Search size={18} />
+        </button>
         <button className="header-icon" aria-label="Notifications">
           <Bell size={18} />
         </button>
@@ -68,9 +95,10 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         )}
         <button
           className="avatar-button"
-          onClick={() => router.push(isStudio ? '/dashboard' : '/profile')}
+          onClick={() => router.push(profile ? (isStudio ? '/dashboard' : '/profile') : '/login')}
+          title={profile ? profile.username : 'Click to Login'}
         >
-          <Avatar text="NT" />
+          <Avatar text={avatarText} />
         </button>
       </div>
     </header>
