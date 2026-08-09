@@ -51,6 +51,10 @@ export function HomeView() {
     router.push(`/watch/${id}`)
   }
 
+  const handleWatchLive = (id: string) => {
+    router.push(`/live/${id}`)
+  }
+
   return (
     <div className="home-view">
       {/* Desktop Hero Banner */}
@@ -68,7 +72,7 @@ export function HomeView() {
           <div className="hero-actions">
             <button
               className="coral-button"
-              onClick={() => handleWatch(mockLiveStreams[0].id)}
+              onClick={() => handleWatchLive(mockLiveStreams[0].id)}
             >
               <Play size={16} fill="currentColor" /> Watch live
             </button>
@@ -89,7 +93,7 @@ export function HomeView() {
 
       {/* Mobile Native Featured Card */}
       <section className="mobile-featured-card">
-        <div className="mobile-featured-thumb" onClick={() => handleWatch(mockLiveStreams[0].id)}>
+        <div className="mobile-featured-thumb" onClick={() => handleWatchLive(mockLiveStreams[0].id)}>
           <img src={images.space} alt="Exploring the edge of the universe" />
           <div className="mobile-featured-badge">
             <LiveBadge />
@@ -98,13 +102,13 @@ export function HomeView() {
         </div>
         <div className="mobile-featured-body">
           <div className="mobile-featured-tag">Featured stream</div>
-          <h2 onClick={() => handleWatch(mockLiveStreams[0].id)}>
+          <h2 onClick={() => handleWatchLive(mockLiveStreams[0].id)}>
             Exploring the edge of the universe
           </h2>
           <p>Luna Chen · Science</p>
           <button
             className="coral-button mobile-watch-btn"
-            onClick={() => handleWatch(mockLiveStreams[0].id)}
+            onClick={() => handleWatchLive(mockLiveStreams[0].id)}
           >
             <Play size={16} fill="currentColor" /> Watch stream now
           </button>
@@ -123,7 +127,7 @@ export function HomeView() {
             <VideoCard
               key={item.id}
               item={item}
-              onClick={() => handleWatch(item.id)}
+              onClick={() => handleWatchLive(item.id)}
             />
           ))}
         </div>

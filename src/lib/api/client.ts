@@ -30,7 +30,12 @@ export async function apiFetch<T>(
 
     return response.json()
   } catch (err: any) {
-    console.warn(`[apiFetch] Request to ${endpoint} failed:`, err.message || err)
+    if (err.message && (err.message.includes('404') || err.message === 'Failed to fetch' || err.name === 'TypeError')) {
+      // Quiet log for offline backend or 404 fallbacks
+      console.info(`[apiFetch] Backend at ${endpoint} offline or returned fallback, using client mock mode.`)
+    } else {
+      console.warn(`[apiFetch] Request to ${endpoint} failed:`, err.message || err)
+    }
     throw err
   }
 }

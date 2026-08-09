@@ -59,6 +59,9 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <Link href="/" className={pathname === '/' ? 'active' : ''}>
           Discover
         </Link>
+        <Link href="/live/1" className={pathname.startsWith('/live') ? 'active' : ''}>
+          Live Streams
+        </Link>
         <Link href="/videos" className={pathname === '/videos' ? 'active' : ''}>
           Studio Library
         </Link>

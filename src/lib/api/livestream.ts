@@ -34,4 +34,10 @@ export const livestreamApi = {
 
   resetStreamKey: () =>
     apiFetch<StreamKeyResponse>('/studio/live/reset-key', { method: 'POST' }),
+
+  sendChatMessage: (id: string, username: string, text: string, avatar = 'U') =>
+    apiFetch<{ success: boolean }>(`/live/streams/${id}/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ username, avatar, text }),
+    }),
 }

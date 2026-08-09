@@ -1,63 +1,152 @@
 'use client'
 
-import React, { useState } from 'react'
-import { MoreHorizontal, ChevronRight } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { MoreHorizontal, Send, Heart } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
+import { livestreamApi } from '@/src/lib/api/livestream'
 
-export function ChatPanel() {
+interface ChatMessageItem {
+  text: string
+  user: string
+  avatar: string
+}
+
+interface ChatPanelProps {
+  streamId?: string
+}
+
+export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
   const [message, setMessage] = useState('')
-  const [messages, setMessages] = useState([
-    'This is incredible, look at that nebula ✨',
-    'The colors are unreal!',
-    'What telescope are you using?',
-    'first time catching a live stream here — hi everyone',
+  const [messages, setMessages] = useState<ChatMessageItem[]>([
+    { text: 'This is incredible, look at that nebula ✨', user: 'julesm', avatar: 'JM' },
+    { text: 'The stream latency is super low, amazing 🚀', user: 'alex_r', avatar: 'A' },
+    { text: 'What camera setup are you using for this stream?', user: 'nora.stars', avatar: 'NS' },
+    { text: 'First time catching a live stream here — hi everyone 👋', user: 'the_kid', avatar: 'TK' },
   ])
+  const [heartCount, setHeartCount] = useState(1420)
+  const [hearting, setHearting] = useState(false)
+
+  // Real-time SSE Connection to Live Chat Room
+  useEffect(() => {
+    if (!streamId) return
+
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/v1'
+    const eventSource = new EventSource(`${baseUrl}/events/chat/${streamId}`)
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (data && data.text) {
+          setMessages((prev) => [
+            ...prev,
+            { text: data.text, user: data.username || 'Guest', avatar: data.avatar || 'U' },
+          ])
+        }
+      } catch (err) {
+        // SSE ping comment or heartbeat
+      }
+    }
+
+    eventSource.onerror = (err) => {
+      // Automatic fallback/reconnect handling by browser EventSource
+    }
+
+    return () => {
+      eventSource.close()
+    }
+  }, [streamId])
+
+  const handleSendHeart = () => {
+    setHeartCount((prev) => prev + 1)
+    setHearting(true)
+    setTimeout(() => setHearting(false), 500)
+
+    // Broadcast heart reaction to stream chat room
+    livestreamApi.sendChatMessage(streamId, 'Guest', '❤️ sent a heart!', '❤️').catch(() => {})
+  }
+
+  const handleSubmitMessage = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!message.trim()) return
+
+    const text = message.trim()
+    setMessage('')
+
+    // Add local optimistic message
+    setMessages((prev) => [...prev, { text, user: 'You', avatar: 'U' }])
+
+    // Send to Backend Chat Broadcast Hub
+    try {
+      await livestreamApi.sendChatMessage(streamId, 'You', text, 'U')
+    } catch (err) {
+      console.warn('Failed to broadcast chat message to backend hub:', err)
+    }
+  }
 
   return (
-    <aside className="chat-panel">
-      <div className="chat-heading">
+    <aside className="chat-panel flex flex-col h-full bg-zinc-950/80 rounded-2xl border border-white/10 overflow-hidden">
+      {/* Header */}
+      <div className="chat-heading p-4 border-b border-white/10 flex items-center justify-between bg-zinc-900/50">
         <div>
-          <strong>Live chat</strong>
-          <small>
-            <i /> 24,812 viewers
+          <strong className="flex items-center gap-2 text-white font-bold text-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+            </span>
+            Live Chat Room
+          </strong>
+          <small className="text-gray-400 text-xs font-medium block mt-0.5">
+            24,812 viewers connected
           </small>
         </div>
-        <button aria-label="More options">
+        <button aria-label="More options" className="text-gray-400 hover:text-white p-1">
           <MoreHorizontal size={18} />
         </button>
       </div>
 
-      <div className="chat-messages">
+      {/* Messages Feed */}
+      <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
         {messages.map((m, i) => (
-          <div className="chat-message" key={`${m}-${i}`}>
-            <Avatar text={['JM', 'A', 'NS', 'TK'][i % 4]} />
-            <span>
-              <strong>{['julesm', 'alex_r', 'nora.stars', 'the_kid'][i % 4]}</strong>
-              {m}
-            </span>
+          <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
+            <Avatar text={m.avatar} size="small" />
+            <div className="min-w-0 flex-1">
+              <strong className="text-coral mr-1.5 font-semibold hover:underline cursor-pointer">
+                {m.user}:
+              </strong>
+              <span className="break-words">{m.text}</span>
+            </div>
           </div>
         ))}
       </div>
 
-      <form
-        className="chat-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (message.trim()) {
-            setMessages([...messages, message.trim()])
-            setMessage('')
-          }
-        }}
-      >
-        <input
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="Say something..."
-        />
-        <button aria-label="Send message">
-          <ChevronRight size={17} />
-        </button>
-      </form>
+      {/* Footer Form & Heart Button */}
+      <div className="chat-footer p-3 border-t border-white/10 bg-zinc-900/40">
+        <form className="chat-form flex items-center gap-2" onSubmit={handleSubmitMessage}>
+          <input
+            className="flex-1 bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-coral transition-colors"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Say something in live chat..."
+          />
+          <button
+            aria-label="Send message"
+            type="submit"
+            className="bg-coral text-white p-2 rounded-xl hover:brightness-110 transition-all shrink-0"
+          >
+            <Send size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={handleSendHeart}
+            className={`p-2 rounded-xl border border-rose-500/30 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-all shrink-0 ${
+              hearting ? 'scale-125' : ''
+            }`}
+            title="Send Heart"
+          >
+            <Heart size={15} fill="currentColor" />
+          </button>
+        </form>
+      </div>
     </aside>
   )
 }
