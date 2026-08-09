@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Sparkles, Menu, Search, Bell, Video, Upload } from 'lucide-react'
+import { Sparkles, Menu, Search, Bell, Video, Upload, Radio } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { Role } from '@/src/types'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
+import { getAuthToken } from '@/src/lib/api/client'
 
 interface HeaderProps {
   role: Role
@@ -21,14 +22,14 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null)
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    const token = getAuthToken()
     if (token) {
       authApi
         .getProfile()
         .then((data) => setProfile(data))
         .catch(() => setProfile(null))
     }
-  }, [])
+  }, [pathname])
 
   const avatarText = profile?.username
     ? profile.username.slice(0, 2).toUpperCase()
@@ -59,8 +60,11 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <Link href="/" className={pathname === '/' ? 'active' : ''}>
           Discover
         </Link>
-        <Link href="/live/1" className={pathname.startsWith('/live') ? 'active' : ''}>
-          Live Streams
+        <Link href="/live/1" className={pathname.startsWith('/live/') ? 'active' : ''}>
+          Live Room
+        </Link>
+        <Link href="/live" className={pathname === '/live' ? 'active' : ''}>
+          Go Live
         </Link>
         <Link href="/videos" className={pathname === '/videos' ? 'active' : ''}>
           Studio Library
@@ -91,9 +95,22 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
           <Bell size={18} />
         </button>
         
-        <Link href="/upload" className="coral-button rounded-xl gap-2 font-bold px-3.5 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-coral to-rose-500 hover:brightness-110 shadow-lg shadow-coral/25 transition-all">
-          <Upload size={15} /> Upload Video
+        {/* Direct Go Live Button */}
+        <Link
+          href="/live"
+          className="coral-button rounded-xl gap-1.5 font-bold px-3 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 shadow-lg shadow-rose-500/25 transition-all"
+        >
+          <Radio size={14} className="animate-pulse text-white" /> Go Live
         </Link>
+
+        {/* Upload Video Button */}
+        <Link
+          href="/upload"
+          className="glass-button rounded-xl gap-1.5 font-semibold px-3 py-1.5 flex items-center text-xs text-white hover:bg-white/15 transition-all"
+        >
+          <Upload size={14} /> Upload
+        </Link>
+
         {isStudio && (
           <button
             className="role-switch"
@@ -105,6 +122,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
             <Video size={14} /> Viewer Mode
           </button>
         )}
+
         <button
           className="avatar-button"
           onClick={() => router.push(profile ? (isStudio ? '/dashboard' : '/profile') : '/login')}

@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, getAuthToken } from './client'
 
 export interface UserProfile {
   id: string
@@ -15,6 +15,19 @@ export interface AuthToken {
 let cachedProfile: UserProfile | null = null
 let profilePromise: Promise<UserProfile> | null = null
 
+function setCookieToken(token: string) {
+  if (typeof document !== 'undefined') {
+    // Save to Cookie (7 days expiry, SameSite Lax)
+    document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=Lax`
+  }
+}
+
+function removeCookieToken() {
+  if (typeof document !== 'undefined') {
+    document.cookie = 'token=; path=/; max-age=0; SameSite=Lax'
+  }
+}
+
 export const authApi = {
   register: (data: { username: string; email: string; password: string }) =>
     apiFetch<UserProfile>('/auth/register', {
@@ -29,8 +42,11 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(data),
     })
-    if (res.token && typeof window !== 'undefined') {
-      localStorage.setItem('token', res.token)
+    if (res.token) {
+      setCookieToken(res.token)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('token', res.token)
+      }
     }
     return res
   },
@@ -58,6 +74,7 @@ export const authApi = {
   logout: () => {
     cachedProfile = null
     profilePromise = null
+    removeCookieToken()
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token')
     }

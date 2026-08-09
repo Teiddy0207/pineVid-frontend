@@ -2,37 +2,46 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
-import { Radio, Play, RefreshCw, Tv } from 'lucide-react'
+import { Radio, Play, RefreshCw, Film, AlertCircle } from 'lucide-react'
+import { config } from '@/src/lib/config'
 
 interface PlayerProps {
   item?: any
   hlsUrl?: string
   poster?: string
+  isLive?: boolean
 }
 
 const SAMPLE_HLS_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 
-export function Player({ item, hlsUrl, poster }: PlayerProps) {
+export function Player({ item, hlsUrl, poster, isLive }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [isLiveOffline, setIsLiveOffline] = useState(false)
+  const [streamError, setStreamError] = useState<boolean>(false)
   const [activeSrc, setActiveSrc] = useState<string>('')
   const [isPlayingDemo, setIsPlayingDemo] = useState(false)
 
   const rawSrc = hlsUrl || item?.hls_url || item?.hlsUrl || item?.videoUrl
-  const isLivestreamItem = item?.live || item?.is_live || (hlsUrl && hlsUrl.includes('/live/'))
+  const isLivestream = Boolean(isLive || item?.live || item?.is_live || (hlsUrl && hlsUrl.includes('/live/')))
 
   useEffect(() => {
     let src = rawSrc
     if (src && src.startsWith('/')) {
-      src = `http://localhost:9000${src}`
+      if (src.startsWith('/live/') || src.startsWith('/hls-streams/live/')) {
+        src = `${config.srsUrl}${src}`
+      } else {
+        src = `${config.minioUrl}${src}`
+      }
+    }
+
+    if (!src && isLivestream) {
+      src = `${config.srsUrl}/live/sk_live_8h2k_92md_71px.m3u8`
     }
 
     if (src) {
       setActiveSrc(src)
-      setIsLiveOffline(false)
+      setStreamError(false)
     } else {
-      // If no stream URL provided, show offline screen for livestream
-      setIsLiveOffline(true)
+      setStreamError(true)
     }
   }, [rawSrc, hlsUrl, item])
 
@@ -54,17 +63,16 @@ export function Player({ item, hlsUrl, poster }: PlayerProps) {
       hlsInstance.attachMedia(video)
 
       hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-        setIsLiveOffline(false)
+        setStreamError(false)
         video.play().catch(() => {})
       })
 
       hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) {
-          console.info(`[Player] Stream ${activeSrc} unreachable.`)
+          console.info(`[Player] Media source ${activeSrc} unreachable.`)
           hlsInstance?.destroy()
-          // If actual live stream from SRS is unreachable and not playing demo, show Offline Overlay
           if (!isPlayingDemo) {
-            setIsLiveOffline(true)
+            setStreamError(true)
           }
         }
       })
@@ -79,7 +87,7 @@ export function Player({ item, hlsUrl, poster }: PlayerProps) {
       video.play().catch(() => {})
       video.onerror = () => {
         if (!isPlayingDemo) {
-          setIsLiveOffline(true)
+          setStreamError(true)
         }
       }
     }
@@ -87,46 +95,68 @@ export function Player({ item, hlsUrl, poster }: PlayerProps) {
 
   const handlePlayDemoStream = () => {
     setIsPlayingDemo(true)
-    setIsLiveOffline(false)
+    setStreamError(false)
     setActiveSrc(SAMPLE_HLS_STREAM)
   }
 
   return (
     <div className="player relative w-full aspect-video rounded-2xl bg-black shadow-2xl overflow-hidden group border border-white/10">
-      {isLiveOffline ? (
+      {streamError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/95 text-white p-6 text-center z-10">
           {/* Background Poster Blur */}
-          {poster || item?.image ? (
+          {poster || item?.image || item?.thumbnail_url ? (
             <img
-              src={poster || item?.image}
-              alt="Stream poster"
+              src={poster || item?.image || item?.thumbnail_url}
+              alt="Video poster"
               className="absolute inset-0 w-full h-full object-cover opacity-20 blur-md"
             />
           ) : null}
 
           <div className="relative z-10 flex flex-col items-center max-w-lg">
-            <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-4 text-rose-500">
-              <Radio size={32} className="animate-pulse" />
-            </div>
+            {isLivestream ? (
+              <>
+                <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-4 text-rose-500">
+                  <Radio size={32} className="animate-pulse" />
+                </div>
 
-            <span className="text-xs uppercase tracking-widest font-bold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full mb-3">
-              Streamer Offline
-            </span>
+                <span className="text-xs uppercase tracking-widest font-bold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full mb-3">
+                  Streamer Offline
+                </span>
 
-            <h3 className="font-bold text-xl text-white mb-2">
-              {item?.title || 'Phòng Stream Đang Chờ Luồng Phát'}
-            </h3>
+                <h3 className="font-bold text-xl text-white mb-2">
+                  {item?.title || 'Phòng Stream Đang Chờ Luồng Phát'}
+                </h3>
 
-            <p className="text-xs text-gray-400 mb-6 leading-relaxed">
-              Streamer chưa bật OBS Studio hoặc luồng phát trực tiếp chưa kết nối. Khán giả có thể tham gia Live Chat bên cạnh hoặc xem thử video mẫu HLS.
-            </p>
+                <p className="text-xs text-gray-400 mb-6 leading-relaxed">
+                  Streamer chưa bật OBS Studio hoặc luồng phát trực tiếp chưa kết nối. Khán giả có thể tham gia Live Chat bên cạnh hoặc xem thử video mẫu HLS.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="w-16 h-16 rounded-full bg-coral/10 border border-coral/30 flex items-center justify-center mb-4 text-coral">
+                  <Film size={32} />
+                </div>
+
+                <span className="text-xs uppercase tracking-widest font-bold text-coral bg-coral/15 border border-coral/30 px-3 py-1 rounded-full mb-3">
+                  VOD Transcode Pending
+                </span>
+
+                <h3 className="font-bold text-xl text-white mb-2">
+                  {item?.title || 'Video Chưa Sẵn Sàng Stream'}
+                </h3>
+
+                <p className="text-xs text-gray-400 mb-6 leading-relaxed">
+                  File HLS `.m3u8` của video này đang trong tiến trình xử lý Transcode Worker hoặc MinIO S3 chưa khởi chạy. Bạn có thể xem thử Demo Stream bên dưới.
+                </p>
+              </>
+            )}
 
             <div className="flex items-center gap-3 flex-wrap justify-center">
               <button
                 onClick={handlePlayDemoStream}
                 className="coral-button px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-gradient-to-r from-coral to-rose-500 text-white shadow-lg shadow-coral/30 hover:brightness-110 transition-all"
               >
-                <Play size={15} fill="currentColor" /> Xem Video Mẫu (Demo Stream)
+                <Play size={15} fill="currentColor" /> Xem Video Mẫu (Demo Player)
               </button>
 
               <button
@@ -135,13 +165,13 @@ export function Player({ item, hlsUrl, poster }: PlayerProps) {
                   if (src && src.startsWith('/')) src = `http://localhost:9000${src}`
                   if (src) {
                     setIsPlayingDemo(false)
-                    setIsLiveOffline(false)
+                    setStreamError(false)
                     setActiveSrc(src)
                   }
                 }}
                 className="glass-button px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-all"
               >
-                <RefreshCw size={14} /> Thử Kết Nối Lại
+                <RefreshCw size={14} /> Thử Tải Lại Video
               </button>
             </div>
           </div>
@@ -151,7 +181,7 @@ export function Player({ item, hlsUrl, poster }: PlayerProps) {
           ref={videoRef}
           controls
           playsInline
-          poster={poster || item?.image}
+          poster={poster || item?.image || item?.thumbnail_url}
           className="w-full h-full object-cover"
         />
       )}

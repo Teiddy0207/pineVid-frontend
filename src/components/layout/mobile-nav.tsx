@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Sparkles, X, Home, Users, UserRound, Video, Eye, LogOut, LogIn } from 'lucide-react'
+import { Sparkles, X, Home, Users, UserRound, Video, Eye, LogOut, LogIn, Radio, Tv, Upload } from 'lucide-react'
 import { Role } from '@/src/types'
 import { authApi } from '@/src/lib/api/auth'
+import { getAuthToken } from '@/src/lib/api/client'
 import { useRouter } from 'next/navigation'
 
 interface MobileNavProps {
@@ -18,7 +19,7 @@ export function MobileNav({ open, onClose, role, setRole }: MobileNavProps) {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    const token = getAuthToken()
     setIsLoggedIn(!!token)
   }, [open])
 
@@ -51,6 +52,15 @@ export function MobileNav({ open, onClose, role, setRole }: MobileNavProps) {
         <div className="mobile-nav-links">
           <Link href="/" onClick={onClose}>
             <Home size={17} /> Discover
+          </Link>
+          <Link href="/live" onClick={onClose} className="text-rose-400 font-bold flex items-center gap-2">
+            <Radio size={17} className="animate-pulse text-rose-500" /> Go Live (Streamer Studio)
+          </Link>
+          <Link href="/live/1" onClick={onClose}>
+            <Tv size={17} /> Live Stream Room
+          </Link>
+          <Link href="/upload" onClick={onClose}>
+            <Upload size={17} /> Upload Video
           </Link>
           <Link href="/channels" onClick={onClose}>
             <Users size={17} /> Channels

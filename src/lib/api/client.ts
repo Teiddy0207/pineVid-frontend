@@ -1,10 +1,25 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/v1'
+import { config } from '@/src/lib/config'
+
+const API_BASE_URL = config.apiUrl
+
+export function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null
+  
+  // 1. Check Document Cookie
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|; )\s*token\s*=\s*([^;]+)/)
+    if (match) return decodeURIComponent(match[1])
+  }
+
+  // 2. Fallback to LocalStorage
+  return localStorage.getItem('token')
+}
 
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+  const token = getAuthToken()
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -31,7 +46,6 @@ export async function apiFetch<T>(
     return response.json()
   } catch (err: any) {
     if (err.message && (err.message.includes('404') || err.message === 'Failed to fetch' || err.name === 'TypeError')) {
-      // Quiet log for offline backend or 404 fallbacks
       console.info(`[apiFetch] Backend at ${endpoint} offline or returned fallback, using client mock mode.`)
     } else {
       console.warn(`[apiFetch] Request to ${endpoint} failed:`, err.message || err)

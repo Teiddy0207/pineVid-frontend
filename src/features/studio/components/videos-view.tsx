@@ -24,6 +24,7 @@ import {
 import { images } from '@/src/lib/mock-data'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { config } from '@/src/lib/config'
 
 export function VideosView() {
   const router = useRouter()
@@ -49,7 +50,7 @@ export function VideosView() {
     videoApi
       .getStudioVideos(currentPage, currentLimit)
       .then((res) => {
-        if (res && res.data) {
+        if (res && res.data && res.data.length > 0) {
           const mapped = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
@@ -57,13 +58,13 @@ export function VideosView() {
             category: v.category || 'Film',
             image: v.thumbnail_url || images.space,
             duration: v.duration || '00:00',
-            time: new Date(v.created_at).toLocaleDateString(undefined, {
+            time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
               month: 'short',
               day: 'numeric',
               year: 'numeric'
-            }),
-            status: v.status.charAt(0).toUpperCase() + v.status.slice(1),
-            rawStatus: v.status.toLowerCase(),
+            }) : 'Recently',
+            status: v.status ? v.status.charAt(0).toUpperCase() + v.status.slice(1) : 'Complete',
+            rawStatus: v.status ? v.status.toLowerCase() : 'complete',
             hls_url: v.hls_url,
             views: v.views || 0,
           }))
@@ -71,11 +72,48 @@ export function VideosView() {
           if (res.pagination) {
             setPagination(res.pagination)
           }
+        } else {
+          // If studio videos empty, fallback to public videos endpoint
+          fetchPublicFallback(currentPage, currentLimit)
         }
       })
-      .catch((err) => console.error('Failed to fetch studio videos:', err))
+      .catch(() => {
+        // Unauthenticated studio request fallback to public videos
+        fetchPublicFallback(currentPage, currentLimit)
+      })
       .finally(() => setLoading(false))
   }, [])
+
+  const fetchPublicFallback = (currentPage: number, currentLimit: number) => {
+    videoApi
+      .getPublicVideos(currentPage, currentLimit)
+      .then((pubRes) => {
+        if (pubRes && pubRes.data) {
+          const mapped = pubRes.data.map((v: BackendVideoResponse) => ({
+            id: v.id,
+            title: v.title,
+            description: v.description || 'Public video content.',
+            category: v.category || 'Film',
+            image: v.thumbnail_url || images.space,
+            duration: v.duration || '12:45',
+            time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric'
+            }) : 'Recently',
+            status: 'Complete',
+            rawStatus: 'complete',
+            hls_url: v.hls_url,
+            views: v.views || 0,
+          }))
+          setStudioVideos(mapped)
+          if (pubRes.pagination) {
+            setPagination(pubRes.pagination)
+          }
+        }
+      })
+      .catch((err) => console.error('Failed to fetch public fallback videos:', err))
+  }
 
   // Single effect to handle page & limit changes
   useEffect(() => {
@@ -84,7 +122,7 @@ export function VideosView() {
 
   // Real-time SSE event listener
   useEffect(() => {
-    const eventSource = new EventSource('http://localhost:8080/v1/events/videos')
+    const eventSource = new EventSource(`${config.apiUrl}/events/videos`)
 
     eventSource.onmessage = (event) => {
       try {
@@ -387,5 +425,3 @@ export function VideosView() {
     </div>
   )
 }
-
-

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { MoreHorizontal, Send, Heart } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { livestreamApi } from '@/src/lib/api/livestream'
+import { config } from '@/src/lib/config'
 
 interface ChatMessageItem {
   text: string
@@ -30,7 +31,7 @@ export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
   useEffect(() => {
     if (!streamId) return
 
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/v1'
+    const baseUrl = config.apiUrl
     const eventSource = new EventSource(`${baseUrl}/events/chat/${streamId}`)
 
     eventSource.onmessage = (event) => {

@@ -23,6 +23,8 @@ export interface VideoItem {
   category: string
   live?: boolean
   viewers?: string
+  hls_url?: string
+  hlsUrl?: string
 }
 
 export interface ChannelItem {

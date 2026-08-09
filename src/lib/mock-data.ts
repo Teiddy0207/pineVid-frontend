@@ -12,7 +12,7 @@ export const images = {
 }
 
 export const liveStreams: VideoItem[] = [
-  { id: '1', title: 'Exploring the edge of the universe', creator: 'Luna Chen', avatar: 'LC', image: images.space, views: '24.8K', time: 'Live now', duration: '02:14:08', category: 'Science', live: true, viewers: '24.8K' },
+  { id: '1', title: 'Exploring the edge of the universe', creator: 'Luna Chen', avatar: 'LC', image: images.space, views: '24.8K', time: 'Live now', duration: '02:14:08', category: 'Science', live: true, viewers: '24.8K', hls_url: 'http://localhost:8082/live/sk_live_8h2k_92md_71px.m3u8' },
   { id: '2', title: 'Ranked grind · road to Radiant', creator: 'Kaito', avatar: 'K', image: images.gaming, views: '8.2K', time: 'Live now', duration: '01:48:20', category: 'Gaming', live: true, viewers: '8.2K' },
   { id: '3', title: 'Late night studio session', creator: 'Mara Vale', avatar: 'MV', image: images.studio, views: '3.4K', time: 'Live now', duration: '00:52:44', category: 'Music', live: true, viewers: '3.4K' },
 ]

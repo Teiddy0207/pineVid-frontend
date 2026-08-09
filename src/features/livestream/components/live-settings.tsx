@@ -27,11 +27,14 @@ import {
 } from 'lucide-react'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { livestreamApi } from '@/src/lib/api/livestream'
+import { authApi } from '@/src/lib/api/auth'
+import { config } from '@/src/lib/config'
 
 export function LiveSettings() {
   const router = useRouter()
-  const [serverUrl, setServerUrl] = useState('rtmp://live.pipevid.tv/app')
+  const [serverUrl, setServerUrl] = useState(config.rtmpServerUrl)
   const [streamKey, setStreamKey] = useState('sk_live_8h2k_92md_71px')
+  const [streamId, setStreamId] = useState('1')
   const [showKey, setShowKey] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [title, setTitle] = useState('Building PipeVid Real-time Streaming & Architecture')
@@ -43,11 +46,34 @@ export function LiveSettings() {
   const [latencyMode, setLatencyMode] = useState('Low Latency')
   const [enableChat, setEnableChat] = useState(true)
   const [saveVod, setSaveVod] = useState(true)
+  const [publicWatchUrl, setPublicWatchUrl] = useState('/live/1')
 
   const [isLive, setIsLive] = useState(false)
   const [isConnecting, setIsConnecting] = useState(false)
   const [streamKeyLoading, setStreamKeyLoading] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState(false)
+
+  // Fetch logged in user profile to get streamId
+  useEffect(() => {
+    authApi
+      .getProfile()
+      .then((user) => {
+        if (user && user.id) {
+          setStreamId(user.id)
+        }
+      })
+      .catch(() => {
+        // Fallback to default demo stream id '1'
+      })
+  }, [])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setPublicWatchUrl(`${window.location.origin}/live/${streamId}`)
+    } else {
+      setPublicWatchUrl(`/live/${streamId}`)
+    }
+  }, [streamId])
 
   // Fetch backend stream key if available
   useEffect(() => {
@@ -115,8 +141,6 @@ export function LiveSettings() {
     setSavedSuccess(true)
     setTimeout(() => setSavedSuccess(false), 2500)
   }
-
-  const publicWatchUrl = typeof window !== 'undefined' ? `${window.location.origin}/live/1` : '/live/1'
 
   return (
     <div className="content-view studio-videos-page live-settings-page">
@@ -268,7 +292,7 @@ export function LiveSettings() {
                 <button
                   className="icon-action-btn ml-1"
                   title="Open live preview page"
-                  onClick={() => router.push('/live/1')}
+                  onClick={() => router.push(`/live/${streamId}`)}
                 >
                   <ExternalLink size={14} />
                 </button>
