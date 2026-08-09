@@ -43,6 +43,7 @@ export const videoApi = {
     description?: string
     category: string
     file_name: string
+    thumbnail_url?: string
   }) =>
     apiFetch<{ video_id: string; upload_url: string; raw_s3_key: string }>(
       '/studio/upload-url',

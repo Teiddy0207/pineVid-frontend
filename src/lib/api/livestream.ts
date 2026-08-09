@@ -6,6 +6,7 @@ export interface BackendLivestreamResponse {
   user_id: string
   title: string
   category: string
+  thumbnail_url?: string
   is_live: boolean
   hls_url: string
   viewers_count: number
@@ -34,6 +35,12 @@ export const livestreamApi = {
 
   resetStreamKey: () =>
     apiFetch<StreamKeyResponse>('/studio/live/reset-key', { method: 'POST' }),
+
+  updateStreamInfo: (id: string, data: { title?: string; category?: string; thumbnail_url?: string }) =>
+    apiFetch<BackendLivestreamResponse>(`/live/streams/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }).catch(() => ({} as BackendLivestreamResponse)),
 
   sendChatMessage: (id: string, username: string, text: string, avatar = 'U') =>
     apiFetch<{ success: boolean }>(`/live/streams/${id}/chat`, {

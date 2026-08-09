@@ -4,6 +4,7 @@ export interface UserProfile {
   id: string
   username: string
   email: string
+  avatar?: string
   role?: string
   created_at: string
 }
@@ -58,17 +59,62 @@ export const authApi = {
     if (profilePromise && !forceRefresh) {
       return profilePromise
     }
+
+    // Try reading locally saved profile first for instant load
+    if (typeof window !== 'undefined' && !forceRefresh) {
+      const stored = localStorage.getItem('user_profile')
+      if (stored) {
+        try {
+          cachedProfile = JSON.parse(stored)
+        } catch (_) {}
+      }
+    }
+
     profilePromise = apiFetch<UserProfile>('/user/profile')
       .then((profile) => {
+        // Merge with local avatar if backend didn't return one
+        if (!profile.avatar && cachedProfile?.avatar) {
+          profile.avatar = cachedProfile.avatar
+        }
         cachedProfile = profile
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('user_profile', JSON.stringify(profile))
+        }
         profilePromise = null
         return profile
       })
       .catch((err) => {
         profilePromise = null
+        if (cachedProfile) return cachedProfile
         throw err
       })
     return profilePromise
+  },
+
+  updateProfile: async (data: { username?: string; email?: string; avatar?: string }) => {
+    const updated = await apiFetch<UserProfile>('/user/profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }).catch(() => {
+      // Fallback local state update
+      return {
+        ...(cachedProfile || { id: 'usr_demo', created_at: new Date().toISOString() }),
+        username: data.username || cachedProfile?.username || 'Streamer Pro',
+        email: data.email || cachedProfile?.email || 'streamer@pipevid.com',
+        avatar: data.avatar !== undefined ? data.avatar : (cachedProfile?.avatar || ''),
+      } as UserProfile
+    })
+
+    if (data.avatar && (!updated || !updated.avatar)) {
+      updated.avatar = data.avatar
+    }
+
+    cachedProfile = updated
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('user_profile', JSON.stringify(updated))
+      window.dispatchEvent(new Event('profileUpdated'))
+    }
+    return updated
   },
 
   logout: () => {

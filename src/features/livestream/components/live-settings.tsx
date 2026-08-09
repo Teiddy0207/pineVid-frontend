@@ -28,10 +28,13 @@ import {
 import { SectionTitle } from '@/src/components/common/section-title'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { authApi } from '@/src/lib/api/auth'
+import { uploadImageToMinIO } from '@/src/lib/api/upload'
 import { config } from '@/src/lib/config'
 
 export function LiveSettings() {
   const router = useRouter()
+  const thumbnailFileRef = React.useRef<HTMLInputElement>(null)
+  const [uploadingThumb, setUploadingThumb] = useState(false)
   const [serverUrl, setServerUrl] = useState(config.rtmpServerUrl)
   const [streamKey, setStreamKey] = useState('sk_live_8h2k_92md_71px')
   const [streamId, setStreamId] = useState('1')
@@ -43,6 +46,7 @@ export function LiveSettings() {
   )
   const [category, setCategory] = useState('Technology')
   const [visibility, setVisibility] = useState('Public')
+  const [thumbnailUrl, setThumbnailUrl] = useState('')
   const [latencyMode, setLatencyMode] = useState('Low Latency')
   const [enableChat, setEnableChat] = useState(true)
   const [saveVod, setSaveVod] = useState(true)
@@ -330,6 +334,50 @@ export function LiveSettings() {
                 <span className="text-xs text-muted-foreground self-end font-normal">
                   {title.length}/100
                 </span>
+              </div>
+
+              <div className="field">
+                <div className="flex items-center justify-between mb-1">
+                  <span>Stream Cover / Thumbnail Image (Ảnh bìa Livestream)</span>
+                  <input
+                    type="file"
+                    ref={thumbnailFileRef}
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setUploadingThumb(true)
+                        try {
+                          const url = await uploadImageToMinIO(e.target.files[0])
+                          setThumbnailUrl(url)
+                        } catch (err) {
+                          console.error(err)
+                        } finally {
+                          setUploadingThumb(false)
+                        }
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => thumbnailFileRef.current?.click()}
+                    disabled={uploadingThumb}
+                    className="text-xs text-coral hover:underline font-semibold flex items-center gap-1"
+                  >
+                    {uploadingThumb ? 'Đang tải lên MinIO...' : '📁 Tải ảnh từ máy tính lên MinIO S3'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={thumbnailUrl}
+                  onChange={(e) => setThumbnailUrl(e.target.value)}
+                  placeholder="http://localhost:9000/raw-videos/... hoặc chọn file từ máy tính"
+                />
+                {thumbnailUrl && (
+                  <div className="mt-2 w-36 h-24 rounded-xl overflow-hidden border border-white/10 relative shadow-md">
+                    <img src={thumbnailUrl} alt="Stream Thumbnail Preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

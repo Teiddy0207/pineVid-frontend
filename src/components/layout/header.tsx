@@ -21,13 +21,21 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const isStudio = role === 'streamer'
   const [profile, setProfile] = useState<UserProfile | null>(null)
 
-  useEffect(() => {
+  const loadProfile = () => {
     const token = getAuthToken()
     if (token) {
       authApi
         .getProfile()
-        .then((data) => setProfile(data))
+        .then((data) => setProfile({ ...data }))
         .catch(() => setProfile(null))
+    }
+  }
+
+  useEffect(() => {
+    loadProfile()
+    if (typeof window !== 'undefined') {
+      window.addEventListener('profileUpdated', loadProfile)
+      return () => window.removeEventListener('profileUpdated', loadProfile)
     }
   }, [pathname])
 
@@ -128,7 +136,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
           onClick={() => router.push(profile ? (isStudio ? '/dashboard' : '/profile') : '/login')}
           title={profile ? profile.username : 'Click to Login'}
         >
-          <Avatar text={avatarText} />
+          <Avatar text={avatarText} image={profile?.avatar} />
         </button>
       </div>
     </header>

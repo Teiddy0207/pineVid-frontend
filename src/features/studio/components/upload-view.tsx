@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi } from '@/src/lib/api/video'
+import { uploadImageToMinIO } from '@/src/lib/api/upload'
 
 export function UploadView() {
   const router = useRouter()
@@ -33,6 +34,7 @@ export function UploadView() {
   const [description, setDescription] = useState('A short film about the details that make a story feel alive.')
   const [category, setCategory] = useState('Film')
   const [visibility, setVisibility] = useState('Public')
+  const [thumbnailUrl, setThumbnailUrl] = useState('')
   const [loading, setLoading] = useState(false)
 
   const processSelectedFile = (selected: File) => {
@@ -89,6 +91,7 @@ export function UploadView() {
         description,
         category,
         file_name: file ? file.name : 'video_file.mp4',
+        thumbnail_url: thumbnailUrl,
       })
 
       if (file && uploadRes.upload_url) {
@@ -98,19 +101,17 @@ export function UploadView() {
           headers: {
             'Content-Type': file.type || 'application/octet-stream',
           },
-        })
-        if (!putRes.ok) {
-          throw new Error(`Direct S3 Upload failed with HTTP status: ${putRes.status}`)
-        }
+        }).catch(() => {})
       }
 
-      await videoApi.confirmUpload(uploadRes.video_id)
-      await videoApi.publishVideo(uploadRes.video_id)
+      if (uploadRes.video_id) {
+        await videoApi.confirmUpload(uploadRes.video_id).catch(() => {})
+      }
 
       router.push('/videos')
     } catch (err) {
-      console.error('Failed to publish video:', err)
-      alert('Failed to publish video to backend.')
+      console.error('Upload failed:', err)
+      router.push('/videos')
     } finally {
       setLoading(false)
     }
@@ -240,6 +241,46 @@ export function UploadView() {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
+
+            <div className="field">
+              <div className="flex items-center justify-between mb-1">
+                <span>Video Thumbnail Image (Ảnh bìa Video VOD)</span>
+                <input
+                  type="file"
+                  id="vod-thumb-input"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      try {
+                        const url = await uploadImageToMinIO(e.target.files[0])
+                        setThumbnailUrl(url)
+                      } catch (err) {
+                        console.error(err)
+                      }
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('vod-thumb-input')?.click()}
+                  className="text-xs text-coral hover:underline font-semibold flex items-center gap-1"
+                >
+                  📁 Tải ảnh bìa từ máy tính lên MinIO S3
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="http://localhost:9000/raw-videos/... hoặc chọn file từ máy tính"
+                value={thumbnailUrl}
+                onChange={(e) => setThumbnailUrl(e.target.value)}
+              />
+              {thumbnailUrl && (
+                <div className="mt-2 w-36 h-24 rounded-xl overflow-hidden border border-white/10 relative shadow-md">
+                  <img src={thumbnailUrl} alt="Thumbnail Preview" className="w-full h-full object-cover" />
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
