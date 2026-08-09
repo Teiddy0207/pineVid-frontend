@@ -1,11 +1,41 @@
 import React from 'react'
-import { JobStatusType } from '@/src/types'
+import { CheckCircle2, Loader2, AlertCircle, Clock } from 'lucide-react'
 
-export function StatusTag({ status }: { status: JobStatusType }) {
+export function StatusTag({ status }: { status: string }) {
+  const normalized = (status || '').toLowerCase()
+
+  if (normalized === 'complete' || normalized === 'published') {
+    return (
+      <span className="status-badge badge-complete">
+        <CheckCircle2 size={13} className="badge-icon" />
+        <span>Published</span>
+      </span>
+    )
+  }
+
+  if (normalized === 'processing' || normalized === 'transcoding') {
+    return (
+      <span className="status-badge badge-processing">
+        <Loader2 size={13} className="badge-icon animate-spin" />
+        <span>Transcoding</span>
+        <span className="badge-pulse-dot" />
+      </span>
+    )
+  }
+
+  if (normalized === 'failed') {
+    return (
+      <span className="status-badge badge-failed">
+        <AlertCircle size={13} className="badge-icon" />
+        <span>Failed</span>
+      </span>
+    )
+  }
+
   return (
-    <span className={`job-status status-${status.toLowerCase().replace(/\s+/g, '-')}`}>
-      <i />
-      {status}
+    <span className="status-badge badge-pending">
+      <Clock size={13} className="badge-icon" />
+      <span>Pending</span>
     </span>
   )
 }

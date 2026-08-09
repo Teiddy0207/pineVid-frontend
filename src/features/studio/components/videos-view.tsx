@@ -1,95 +1,391 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, ChevronDown, Eye, Edit3, MoreHorizontal } from 'lucide-react'
-import { videos as mockVideos, images } from '@/src/lib/mock-data'
+import {
+  Plus,
+  Search,
+  Eye,
+  Video,
+  Film,
+  Zap,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Copy,
+  Check,
+  Play,
+  Grid,
+  List as ListIcon,
+  ChevronLeft,
+  ChevronRight,
+  Loader2
+} from 'lucide-react'
+import { images } from '@/src/lib/mock-data'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 
 export function VideosView() {
   const router = useRouter()
-  const [studioVideos, setStudioVideos] = useState<any[]>(mockVideos)
+  const [studioVideos, setStudioVideos] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState<'all' | 'published' | 'processing'>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  useEffect(() => {
+  // Pagination states
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
+  const [pagination, setPagination] = useState({
+    total_items: 0,
+    total_pages: 1,
+    current_page: 1,
+    limit: 10,
+  })
+
+  const fetchVideos = useCallback((currentPage: number, currentLimit: number) => {
+    setLoading(true)
     videoApi
-      .getStudioVideos(1, 10)
+      .getStudioVideos(currentPage, currentLimit)
       .then((res) => {
-        if (res.data && res.data.length > 0) {
+        if (res && res.data) {
           const mapped = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
-            category: v.category || 'General',
+            description: v.description || 'No description provided.',
+            category: v.category || 'Film',
             image: v.thumbnail_url || images.space,
             duration: v.duration || '00:00',
-            time: new Date(v.created_at).toLocaleDateString(),
+            time: new Date(v.created_at).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric'
+            }),
             status: v.status.charAt(0).toUpperCase() + v.status.slice(1),
-            views: `${v.views} views`,
+            rawStatus: v.status.toLowerCase(),
+            hls_url: v.hls_url,
+            views: v.views || 0,
           }))
           setStudioVideos(mapped)
+          if (res.pagination) {
+            setPagination(res.pagination)
+          }
         }
       })
       .catch((err) => console.error('Failed to fetch studio videos:', err))
+      .finally(() => setLoading(false))
   }, [])
 
+  // Single effect to handle page & limit changes
+  useEffect(() => {
+    fetchVideos(page, limit)
+  }, [page, limit, fetchVideos])
+
+  // Real-time SSE event listener
+  useEffect(() => {
+    const eventSource = new EventSource('http://localhost:8080/v1/events/videos')
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (data.video_id) {
+          fetchVideos(page, limit)
+        }
+      } catch (err) {
+        console.error('Error parsing SSE event:', err)
+      }
+    }
+
+    return () => {
+      eventSource.close()
+    }
+  }, [page, limit, fetchVideos])
+
+  const handleCopyLink = (video: any) => {
+    const watchUrl = `${window.location.origin}/watch/${video.id}`
+    navigator.clipboard.writeText(watchUrl)
+    setCopiedId(video.id)
+    setTimeout(() => setCopiedId(null), 2000)
+  }
+
+  const filteredVideos = studioVideos.filter((v) => {
+    const matchesSearch = v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.category.toLowerCase().includes(searchQuery.toLowerCase())
+
+    if (activeTab === 'published') return matchesSearch && (v.rawStatus === 'complete' || v.status === 'Complete')
+    if (activeTab === 'processing') return matchesSearch && (v.rawStatus === 'processing' || v.status === 'Processing')
+    return matchesSearch
+  })
+
+  const publishedCount = studioVideos.filter((v) => v.rawStatus === 'complete' || v.status === 'Complete').length
+  const processingCount = studioVideos.filter((v) => v.rawStatus === 'processing' || v.status === 'Processing').length
+  const totalViews = studioVideos.reduce((acc, v) => acc + (parseInt(v.views) || 0), 0)
+
   return (
-    <div className="content-view">
-      <div className="page-intro">
+    <div className="content-view studio-videos-page">
+      {/* Header Banner */}
+      <div className="page-intro mb-6">
         <div>
-          <p className="eyebrow">Streamer studio</p>
-          <h1>Your videos</h1>
-          <p>Manage everything you&apos;ve published.</p>
+          <div className="eyebrow-badge">
+            <Zap size={13} className="text-amber-400" /> Creator Studio Pro
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Video Library</h1>
+          <p className="text-sm text-gray-400">Manage, track transcode status, and share your video content.</p>
         </div>
-        <button className="coral-button" onClick={() => router.push('/upload')}>
-          <Plus size={16} /> Upload video
+        <button className="coral-button upload-trigger-btn" onClick={() => router.push('/upload')}>
+          <Plus size={18} /> Upload Video
         </button>
       </div>
 
-      <div className="studio-panel jobs-panel">
-        <div className="video-manager-head">
-          <div className="manager-tabs">
-            <button className="active">
-              All videos <span>{studioVideos.length}</span>
-            </button>
-            <button>
-              Published <span>{studioVideos.filter(v => v.status === 'Complete').length}</span>
-            </button>
-            <button>
-              Processing <span>{studioVideos.filter(v => v.status === 'Processing').length}</span>
-            </button>
+      {/* Analytics Summary Bar */}
+      <div className="studio-stats-bar">
+        <div className="stat-card">
+          <div className="stat-icon bg-purple-500/10 text-purple-400">
+            <Film size={20} />
           </div>
-          <button className="filter-button">
-            Sort: Newest <ChevronDown size={15} />
-          </button>
+          <div className="stat-info">
+            <span className="stat-label">Total Videos</span>
+            <strong className="stat-value">{pagination.total_items || studioVideos.length}</strong>
+          </div>
         </div>
 
-        <div className="job-list">
-          {studioVideos.map((v) => (
-            <div className="job-row" key={v.id}>
-              <div className="job-thumb">
-                <img src={v.image} alt="" />
-                <span>{v.duration}</span>
-              </div>
-              <div className="job-title">
-                <strong>{v.title}</strong>
-                <small>
-                  {v.category} · Uploaded {v.time}
-                </small>
-              </div>
-              <StatusTag status={v.status || 'Complete'} />
-              <span className="job-views">
-                <Eye size={14} /> {v.views}
-              </span>
-              <button aria-label="Edit video">
-                <Edit3 size={16} />
+        <div className="stat-card">
+          <div className="stat-icon bg-emerald-500/10 text-emerald-400">
+            <CheckCircle2 size={20} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-label">Published</span>
+            <strong className="stat-value text-emerald-400">{publishedCount}</strong>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon bg-amber-500/10 text-amber-400">
+            <Clock size={20} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-label">Transcoding</span>
+            <strong className="stat-value text-amber-400">{processingCount}</strong>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon bg-cyan-500/10 text-cyan-400">
+            <Eye size={20} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-label">Total Views</span>
+            <strong className="stat-value">{totalViews.toLocaleString()}</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Control Panel: Tabs + Search + View Switcher */}
+      <div className="studio-panel main-videos-panel">
+        <div className="video-manager-head">
+          <div className="manager-tabs">
+            <button
+              className={activeTab === 'all' ? 'active' : ''}
+              onClick={() => setActiveTab('all')}
+            >
+              All Videos <span className="badge-count">{pagination.total_items || studioVideos.length}</span>
+            </button>
+            <button
+              className={activeTab === 'published' ? 'active' : ''}
+              onClick={() => setActiveTab('published')}
+            >
+              Published <span className="badge-count bg-emerald-500/20 text-emerald-300">{publishedCount}</span>
+            </button>
+            <button
+              className={activeTab === 'processing' ? 'active' : ''}
+              onClick={() => setActiveTab('processing')}
+            >
+              Transcoding <span className="badge-count bg-amber-500/20 text-amber-300">{processingCount}</span>
+            </button>
+          </div>
+
+          <div className="manager-controls">
+            <div className="search-box">
+              <Search size={15} className="search-icon" />
+              <input
+                type="text"
+                placeholder="Search videos by title or category..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <div className="view-mode-toggle">
+              <button
+                className={viewMode === 'list' ? 'active' : ''}
+                onClick={() => setViewMode('list')}
+                title="List View"
+              >
+                <ListIcon size={16} />
               </button>
-              <button aria-label="More options">
-                <MoreHorizontal size={18} />
+              <button
+                className={viewMode === 'grid' ? 'active' : ''}
+                onClick={() => setViewMode('grid')}
+                title="Grid View"
+              >
+                <Grid size={16} />
               </button>
             </div>
-          ))}
+          </div>
+        </div>
+
+        {/* Video Items */}
+        {loading ? (
+          <div className="empty-videos-state">
+            <Loader2 size={36} className="animate-spin text-coral mb-3" />
+            <p className="text-gray-400">Loading videos from server...</p>
+          </div>
+        ) : filteredVideos.length === 0 ? (
+          <div className="empty-videos-state">
+            <div className="empty-icon-wrap">
+              <Video size={40} />
+            </div>
+            <h3>No videos found</h3>
+            <p>Try adjusting your search query or upload a new video to get started.</p>
+            <button className="coral-button mt-4" onClick={() => router.push('/upload')}>
+              <Plus size={16} /> Upload Now
+            </button>
+          </div>
+        ) : viewMode === 'list' ? (
+          <div className="job-list">
+            {filteredVideos.map((v) => {
+              const isProcessing = v.rawStatus === 'processing' || v.status === 'Processing'
+              return (
+                <div className={`job-row ${isProcessing ? 'is-transcoding' : ''}`} key={v.id}>
+                  <div className="job-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
+                    <img src={v.image} alt={v.title} />
+                    <span className="duration-tag">{v.duration}</span>
+                    <div className="thumb-hover-overlay">
+                      <Play size={20} className="text-white fill-white" />
+                    </div>
+                  </div>
+
+                  <div className="job-title">
+                    <div className="title-row">
+                      <strong onClick={() => router.push(`/watch/${v.id}`)}>{v.title}</strong>
+                      <span className="category-pill">{v.category}</span>
+                    </div>
+                    <small className="meta-text">
+                      Uploaded on {v.time} · HLS 1080p Multi-bitrate
+                    </small>
+                  </div>
+
+                  <div className="status-col">
+                    <StatusTag status={v.status || 'Complete'} />
+                    {isProcessing && (
+                      <span className="live-transcode-badge">
+                        <span className="pulse-dot" /> Auto-syncing
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="job-views">
+                    <Eye size={14} /> {v.views}
+                  </span>
+
+                  <div className="row-actions">
+                    <button
+                      className="icon-action-btn"
+                      onClick={() => handleCopyLink(v)}
+                      title="Copy Share Link"
+                    >
+                      {copiedId === v.id ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
+                    </button>
+
+                    <button
+                      className="icon-action-btn"
+                      onClick={() => router.push(`/watch/${v.id}`)}
+                      title="Watch Video"
+                    >
+                      <ExternalLink size={16} />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="grid-videos-layout">
+            {filteredVideos.map((v) => {
+              const isProcessing = v.rawStatus === 'processing' || v.status === 'Processing'
+              return (
+                <div className="video-card-grid" key={v.id}>
+                  <div className="grid-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
+                    <img src={v.image} alt={v.title} />
+                    <span className="duration-tag">{v.duration}</span>
+                    <div className="grid-hover-overlay">
+                      <Play size={24} className="text-white fill-white" />
+                    </div>
+                  </div>
+                  <div className="grid-card-body">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="category-pill">{v.category}</span>
+                      <StatusTag status={v.status || 'Complete'} />
+                    </div>
+                    <strong className="grid-title" onClick={() => router.push(`/watch/${v.id}`)}>{v.title}</strong>
+                    <p className="grid-desc">{v.description}</p>
+                    <div className="grid-card-foot">
+                      <span>{v.time}</span>
+                      <span className="flex items-center gap-1"><Eye size={12} /> {v.views}</span>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Pagination Footer Controls */}
+        <div className="pagination-footer">
+          <div className="pagination-limit-selector">
+            <span>Videos per page:</span>
+            <select
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value))
+                setPage(1)
+              }}
+            >
+              <option value={5}>5</option>
+              <option value={10}>10 (Default)</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+
+          <div className="pagination-info">
+            Showing Page <strong>{pagination.current_page || page}</strong> of <strong>{pagination.total_pages || 1}</strong> ({pagination.total_items || 0} total videos)
+          </div>
+
+          <div className="pagination-buttons">
+            <button
+              className="page-btn"
+              disabled={page <= 1}
+              onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+            >
+              <ChevronLeft size={16} /> Previous
+            </button>
+            <span className="page-number-indicator">
+              {page} / {pagination.total_pages || 1}
+            </span>
+            <button
+              className="page-btn"
+              disabled={page >= (pagination.total_pages || 1)}
+              onClick={() => setPage((prev) => prev + 1)}
+            >
+              Next <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
   )
 }
+
+
