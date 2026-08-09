@@ -14,7 +14,6 @@ import {
   Clock
 } from 'lucide-react'
 import { livestreamApi } from '@/src/lib/api/livestream'
-import { liveStreams as mockLiveStreams } from '@/src/lib/mock-data'
 import { Player } from '@/src/components/common/player'
 import { LiveBadge } from '@/src/components/common/live-badge'
 import { Avatar } from '@/src/components/common/avatar'
@@ -28,8 +27,9 @@ interface LiveRoomViewProps {
 export function LiveRoomView({ id }: LiveRoomViewProps) {
   const router = useRouter()
   const [streamData, setStreamData] = useState<any>(null)
+  const [otherStreams, setOtherStreams] = useState<any[]>([])
   const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState(2480)
+  const [likeCount, setLikeCount] = useState(0)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
   const [subscribed, setSubscribed] = useState(false)
@@ -46,21 +46,36 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
             }
           }
         })
-        .catch(() => {
-          const fallback = mockLiveStreams.find((s) => s.id === id) || mockLiveStreams[0]
-          setStreamData(fallback)
+        .catch((err) => {
+          console.error('[LiveRoomView] Failed to fetch stream by ID:', id, err)
         })
     }
+
+    // Fetch active streams for recommendations
+    livestreamApi
+      .getActiveStreams(1, 10)
+      .then((res) => {
+        if (res && res.data) {
+          setOtherStreams(res.data.filter((s: any) => s.id !== id))
+        }
+      })
+      .catch((err) => console.error('Failed to load active streams list:', err))
   }, [id])
 
-  const streamItem = streamData || mockLiveStreams.find((s) => s.id === id) || mockLiveStreams[0]
-  const otherStreams = mockLiveStreams.filter((s) => s.id !== streamItem.id)
+  const streamItem = streamData || {
+    id: id || '1',
+    title: 'Phòng Phát Trực Tiếp',
+    category: 'Live Stream',
+    is_live: true,
+    viewers_count: 0,
+    hls_url: 'http://localhost:8082/live/sk_live_8h2k_92md_71px.m3u8',
+  }
 
   const creatorName = streamData?.user_id
     ? (streamData.user_id.startsWith('usr_') ? `Streamer #${streamData.user_id.slice(-4)}` : streamData.user_id)
-    : (streamItem.creator || 'Luna Chen')
+    : 'Streamer Official'
 
-  const creatorAvatar = streamItem.avatar || creatorName.slice(0, 2).toUpperCase()
+  const creatorAvatar = creatorName.slice(0, 2).toUpperCase()
 
   const handleLikeToggle = () => {
     const newLiked = !liked

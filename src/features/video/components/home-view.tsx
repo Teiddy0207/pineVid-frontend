@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Play, Users } from 'lucide-react'
-import { images, liveStreams as mockLiveStreams, videos as mockVideos } from '@/src/lib/mock-data'
+import { Play, Users, Radio, Film } from 'lucide-react'
 import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
@@ -13,29 +12,24 @@ import { VideoItem } from '@/src/types'
 
 export function HomeView() {
   const router = useRouter()
-  const [videoItems, setVideoItems] = useState<VideoItem[]>(mockVideos)
+  const [videoItems, setVideoItems] = useState<VideoItem[]>([])
+  const [liveStreamItems, setLiveStreamItems] = useState<VideoItem[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const sampleImages = [
-      images.space,
-      images.camera,
-      images.city,
-      images.desk,
-      images.ocean,
-      images.studio,
-      images.gaming,
-    ]
+    setLoading(true)
 
-    videoApi
+    // Fetch Videos from Backend DB
+    const fetchVideos = videoApi
       .getPublicVideos(1, 12)
       .then((res) => {
         if (res.data && res.data.length > 0) {
-          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse, idx: number) => ({
+          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
             creator: 'Streamer Pro',
             avatar: 'SP',
-            image: v.thumbnail_url || sampleImages[idx % sampleImages.length],
+            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             views: `${v.views || 0}`,
             time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
             duration: v.duration || '12:45',
@@ -45,6 +39,32 @@ export function HomeView() {
         }
       })
       .catch((err) => console.error('Failed to load backend videos:', err))
+
+    // Fetch Live Streams from Backend DB
+    const fetchStreams = livestreamApi
+      .getActiveStreams(1, 10)
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped: VideoItem[] = res.data.map((item) => ({
+            id: item.id,
+            title: item.title || 'Live Stream',
+            creator: item.user_id ? (item.user_id.startsWith('usr_') ? `Streamer #${item.user_id.slice(-4)}` : item.user_id) : 'Streamer Pro',
+            avatar: (item.user_id || 'SP').slice(0, 2).toUpperCase(),
+            image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
+            views: `${item.viewers_count || 0}`,
+            time: 'Live now',
+            duration: 'Live',
+            category: item.category || 'General',
+            live: item.is_live,
+            viewers: `${item.viewers_count || 0}`,
+            hls_url: item.hls_url,
+          }))
+          setLiveStreamItems(mapped)
+        }
+      })
+      .catch((err) => console.error('Failed to load backend streams:', err))
+
+    Promise.allSettled([fetchVideos, fetchStreams]).finally(() => setLoading(false))
   }, [])
 
   const handleWatch = (id: string) => {
@@ -55,109 +75,143 @@ export function HomeView() {
     router.push(`/live/${id}`)
   }
 
+  const featuredStream = liveStreamItems[0]
+
   return (
     <div className="home-view">
       {/* Desktop Hero Banner */}
-      <section className="hero hero-desktop">
-        <img src={images.space} alt="Exploring the edge of the universe" />
-        <div className="hero-shade" />
-        <div className="hero-content">
-          <span className="eyebrow hero-eyebrow">Featured live stream</span>
-          <h1>
-            Go further.
-            <br />
-            <em>Look closer.</em>
-          </h1>
-          <p>Join Luna Chen as she explores the mysteries hiding beyond our atmosphere.</p>
-          <div className="hero-actions">
-            <button
-              className="coral-button"
-              onClick={() => handleWatchLive(mockLiveStreams[0].id)}
-            >
-              <Play size={16} fill="currentColor" /> Watch live
-            </button>
-            <button
-              className="glass-button"
-              onClick={() => router.push('/channels')}
-            >
-              <Users size={16} /> Explore channels
-            </button>
-          </div>
-        </div>
-        <div className="hero-meta">
-          <LiveBadge />
-          <span>24.8K viewers</span>
-          <span>Science</span>
-        </div>
-      </section>
+      {featuredStream ? (
+        <>
+          <section className="hero hero-desktop">
+            <img src={featuredStream.image} alt={featuredStream.title} />
+            <div className="hero-shade" />
+            <div className="hero-content">
+              <span className="eyebrow hero-eyebrow">Featured live stream</span>
+              <h1>{featuredStream.title}</h1>
+              <p>Streamer: {featuredStream.creator} · Category: {featuredStream.category}</p>
+              <div className="hero-actions">
+                <button
+                  className="coral-button"
+                  onClick={() => handleWatchLive(featuredStream.id)}
+                >
+                  <Play size={16} fill="currentColor" /> Watch live
+                </button>
+                <button
+                  className="glass-button"
+                  onClick={() => router.push('/channels')}
+                >
+                  <Users size={16} /> Explore channels
+                </button>
+              </div>
+            </div>
+            <div className="hero-meta">
+              <LiveBadge />
+              <span>{featuredStream.viewers || '0'} viewers</span>
+              <span>{featuredStream.category}</span>
+            </div>
+          </section>
 
-      {/* Mobile Native Featured Card */}
-      <section className="mobile-featured-card">
-        <div className="mobile-featured-thumb" onClick={() => handleWatchLive(mockLiveStreams[0].id)}>
-          <img src={images.space} alt="Exploring the edge of the universe" />
-          <div className="mobile-featured-badge">
-            <LiveBadge />
-          </div>
-          <span className="mobile-featured-viewers">24.8K viewers</span>
-        </div>
-        <div className="mobile-featured-body">
-          <div className="mobile-featured-tag">Featured stream</div>
-          <h2 onClick={() => handleWatchLive(mockLiveStreams[0].id)}>
-            Exploring the edge of the universe
-          </h2>
-          <p>Luna Chen · Science</p>
-          <button
-            className="coral-button mobile-watch-btn"
-            onClick={() => handleWatchLive(mockLiveStreams[0].id)}
-          >
-            <Play size={16} fill="currentColor" /> Watch stream now
-          </button>
-        </div>
-      </section>
+          {/* Mobile Native Featured Card */}
+          <section className="mobile-featured-card">
+            <div className="mobile-featured-thumb" onClick={() => handleWatchLive(featuredStream.id)}>
+              <img src={featuredStream.image} alt={featuredStream.title} />
+              <div className="mobile-featured-badge">
+                <LiveBadge />
+              </div>
+              <span className="mobile-featured-viewers">{featuredStream.viewers || '0'} viewers</span>
+            </div>
+            <div className="mobile-featured-body">
+              <div className="mobile-featured-tag">Featured stream</div>
+              <h2 onClick={() => handleWatchLive(featuredStream.id)}>
+                {featuredStream.title}
+              </h2>
+              <p>{featuredStream.creator} · {featuredStream.category}</p>
+              <button
+                className="coral-button mobile-watch-btn"
+                onClick={() => handleWatchLive(featuredStream.id)}
+              >
+                <Play size={16} fill="currentColor" /> Watch stream now
+              </button>
+            </div>
+          </section>
+        </>
+      ) : null}
 
-      <section>
+      <section className="mt-6">
         <SectionTitle
           eyebrow="Happening now"
           title="Live channels"
           action="View all"
           onActionClick={() => router.push('/channels')}
         />
-        <div className="live-grid">
-          {mockLiveStreams.map((item) => (
-            <VideoCard
-              key={item.id}
-              item={item}
-              onClick={() => handleWatchLive(item.id)}
-            />
-          ))}
-        </div>
+        {liveStreamItems.length > 0 ? (
+          <div className="live-grid">
+            {liveStreamItems.map((item) => (
+              <VideoCard
+                key={item.id}
+                item={item}
+                onClick={() => handleWatchLive(item.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+            <Radio size={36} className="text-zinc-500 mb-3 animate-pulse" />
+            <h3 className="text-white font-semibold mb-1 text-sm">Chưa có luồng livestream nào đang phát</h3>
+            <p className="text-xs text-zinc-400 max-w-sm mb-4">
+              Hãy trở thành người đầu tiên phát sóng! Bạn có thể bật OBS Studio hoặc dùng Studio Go Live để kết nối.
+            </p>
+            <button
+              onClick={() => router.push('/live')}
+              className="coral-button px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
+            >
+              Bật Livestream Ngay
+            </button>
+          </div>
+        )}
       </section>
 
-      <section>
+      <section className="mt-8">
         <SectionTitle
           eyebrow="Curated for you"
           title="Fresh from the community"
           action="Browse all"
         />
-        <div className="video-grid">
-          {videoItems.map((item) => (
-            <VideoCard
-              key={item.id}
-              item={item}
-              onClick={() => handleWatch(item.id)}
-            />
-          ))}
-        </div>
+        {videoItems.length > 0 ? (
+          <div className="video-grid">
+            {videoItems.map((item) => (
+              <VideoCard
+                key={item.id}
+                item={item}
+                onClick={() => handleWatch(item.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+            <Film size={36} className="text-zinc-500 mb-3" />
+            <h3 className="text-white font-semibold mb-1 text-sm">Chưa có video VOD nào trong kho dữ liệu</h3>
+            <p className="text-xs text-zinc-400 max-w-sm mb-4">
+              Hãy tải lên video đầu tiên của bạn để thử nghiệm Pipeline Transcode HLS tự động!
+            </p>
+            <button
+              onClick={() => router.push('/upload')}
+              className="glass-button px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/15"
+            >
+              Tải Video Lên
+            </button>
+          </div>
+        )}
       </section>
 
-      <section className="categories">
+      <section className="categories mt-8">
         <SectionTitle eyebrow="Find your thing" title="Browse categories" />
         <div className="category-row">
           {['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle'].map(
             (cat, i) => (
               <button key={cat} className={`category-tile cat-${i}`}>
                 <span>{cat}</span>
-                <small>{[128, 84, 62, 49, 36, 28][i]} channels live</small>
+                <small>Categories</small>
               </button>
             )
           )}

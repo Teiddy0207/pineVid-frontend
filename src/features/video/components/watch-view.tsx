@@ -16,7 +16,6 @@ import {
   Play
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
-import { videos, images } from '@/src/lib/mock-data'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
 
@@ -29,7 +28,7 @@ export function WatchView({ id }: WatchViewProps) {
   const [videoData, setVideoData] = useState<any>(null)
   const [recommendations, setRecommendations] = useState<any[]>([])
   const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState(142)
+  const [likeCount, setLikeCount] = useState(0)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -40,19 +39,11 @@ export function WatchView({ id }: WatchViewProps) {
         .then((res) => {
           if (res) {
             setVideoData(res)
+            if (res.views) setLikeCount(Math.floor(res.views / 10))
           }
         })
         .catch((err) => {
-          console.info('[WatchView] Unseeded video fallback for ID:', id)
-          const fallback = videos.find((v) => v.id === id) || {
-            id,
-            title: `Uploaded Video ${id ? '#' + id.slice(0, 8) : ''}`,
-            category: 'Film',
-            views: 0,
-            description: 'VOD Video uploaded to PipeVid library.',
-            live: false,
-          }
-          setVideoData(fallback)
+          console.error('[WatchView] Video fetch failed for ID:', id, err)
         })
     }
 
@@ -64,13 +55,13 @@ export function WatchView({ id }: WatchViewProps) {
           setRecommendations(res.data.filter((v: any) => v.id !== id))
         }
       })
-      .catch(() => setRecommendations(videos))
+      .catch((err) => console.error('Failed to load recommended videos:', err))
   }, [id])
 
-  const item = videoData || videos.find((v) => v.id === id) || {
+  const item = videoData || {
     id,
-    title: 'Uploaded Video',
-    category: 'Film',
+    title: `Video #${id?.slice(0, 8) || ''}`,
+    category: 'VOD',
     views: 0,
     live: false,
   }
@@ -205,45 +196,29 @@ export function WatchView({ id }: WatchViewProps) {
           </div>
 
           <div className="upnext-video-list">
-            {recommendations.length === 0
-              ? videos.map((v) => (
-                  <div
-                    className="upnext-card"
-                    key={v.id}
-                    onClick={() => router.push(`/watch/${v.id}`)}
-                  >
-                    <div className="upnext-thumb">
-                      <img src={v.image} alt={v.title} />
-                      <span className="duration-tag">{v.duration}</span>
-                      <div className="thumb-hover-overlay">
-                        <Play size={18} className="text-white fill-white" />
-                      </div>
-                    </div>
-                    <div className="upnext-info">
-                      <strong>{v.title}</strong>
-                      <small>{v.category} · {v.views} views</small>
+            {recommendations.length > 0 ? (
+              recommendations.map((v: BackendVideoResponse) => (
+                <div
+                  className="upnext-card"
+                  key={v.id}
+                  onClick={() => router.push(`/watch/${v.id}`)}
+                >
+                  <div className="upnext-thumb">
+                    <img src={v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'} alt={v.title} />
+                    <span className="duration-tag">{v.duration || '00:00'}</span>
+                    <div className="thumb-hover-overlay">
+                      <Play size={18} className="text-white fill-white" />
                     </div>
                   </div>
-                ))
-              : recommendations.map((v: BackendVideoResponse) => (
-                  <div
-                    className="upnext-card"
-                    key={v.id}
-                    onClick={() => router.push(`/watch/${v.id}`)}
-                  >
-                    <div className="upnext-thumb">
-                      <img src={v.thumbnail_url || images.space} alt={v.title} />
-                      <span className="duration-tag">{v.duration || '00:00'}</span>
-                      <div className="thumb-hover-overlay">
-                        <Play size={18} className="text-white fill-white" />
-                      </div>
-                    </div>
-                    <div className="upnext-info">
-                      <strong>{v.title}</strong>
-                      <small>{v.category || 'Film'} · {v.views || 0} views</small>
-                    </div>
+                  <div className="upnext-info">
+                    <strong>{v.title}</strong>
+                    <small>{v.category || 'Film'} · {v.views || 0} views</small>
                   </div>
-                ))}
+                </div>
+              ))
+            ) : (
+              <div className="p-4 text-xs text-zinc-400 text-center">Chưa có video liên quan nào</div>
+            )}
           </div>
         </aside>
       </div>

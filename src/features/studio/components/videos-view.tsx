@@ -21,7 +21,6 @@ import {
   ChevronRight,
   Loader2
 } from 'lucide-react'
-import { images } from '@/src/lib/mock-data'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { config } from '@/src/lib/config'
@@ -56,7 +55,7 @@ export function VideosView() {
             title: v.title,
             description: v.description || 'No description provided.',
             category: v.category || 'Film',
-            image: v.thumbnail_url || images.space,
+            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             duration: v.duration || '00:00',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
               month: 'short',
@@ -94,7 +93,7 @@ export function VideosView() {
             title: v.title,
             description: v.description || 'Public video content.',
             category: v.category || 'Film',
-            image: v.thumbnail_url || images.space,
+            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             duration: v.duration || '12:45',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
               month: 'short',
