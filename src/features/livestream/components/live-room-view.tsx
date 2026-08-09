@@ -145,9 +145,9 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
 
               <div className="cinema-stats flex items-center gap-4 text-sm text-gray-400 mt-1">
                 <span className="flex items-center gap-1.5 text-coral font-bold">
-                  <Users size={16} /> {streamItem.viewers_count ? streamItem.viewers_count.toLocaleString() : (streamItem.viewers || '24.8K')} watching now
+                  <Users size={16} /> {(streamItem.viewers_count || 0).toLocaleString()} watching now
                 </span>
-                <span>· Started {streamItem.time || '1 hour ago'}</span>
+                <span>· Started {streamItem.started_at ? new Date(streamItem.started_at).toLocaleTimeString() : 'Recently'}</span>
               </div>
             </div>
 
@@ -185,7 +185,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
                   <strong className="text-white text-base">{creatorName}</strong>
                   <CheckCircle2 size={15} className="text-cyan-400 fill-cyan-400/20" />
                 </div>
-                <small className="text-gray-400 text-xs">128K Followers · Official Partner Channel</small>
+                <small className="text-gray-400 text-xs">Official Partner Channel</small>
               </div>
             </div>
             <button
@@ -196,50 +196,33 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
             </button>
           </div>
 
-          {/* Stream Description Box */}
-          <div className="cinema-description-box">
-            <h3>About this stream</h3>
-            <p>
-              {streamItem.description ||
-                'Welcome to the official live stream room! Join the community chat, ask questions, and enjoy high-definition low-latency streaming broadcasted via SRS & PipeVid architecture.'}
-            </p>
-            <div className="flex items-center gap-2 mt-3 flex-wrap">
-              <span className="desc-tag">#LiveStream</span>
-              <span className="desc-tag">#{streamItem.category || 'Science'}</span>
-              <span className="desc-tag">#PipeVidLive</span>
-              <span className="desc-tag">#InteractiveChat</span>
-            </div>
-          </div>
-
-          {/* Other Active Streams Grid */}
-          <section className="mt-8">
+          {/* Up Next & Live Recommendations */}
+          <section className="more-streams-section mt-8">
             <SectionTitle
-              eyebrow="More live channels"
-              title="Explore active broadcasts"
-              action="View all"
-              onActionClick={() => router.push('/')}
+              eyebrow="Happening now"
+              title="More live channels"
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               {otherStreams.map((s) => (
                 <div
                   key={s.id}
-                  className="upnext-card p-3 rounded-xl bg-zinc-900/60 border border-white/5 hover:border-coral/40 transition-all cursor-pointer flex gap-3"
+                  className="p-3 rounded-xl bg-zinc-900/60 border border-white/10 hover:border-coral/40 transition-all cursor-pointer flex gap-3"
                   onClick={() => router.push(`/live/${s.id}`)}
                 >
-                  <div className="relative w-32 h-20 rounded-lg overflow-hidden shrink-0">
-                    <img src={s.image} alt={s.title} className="w-full h-full object-cover" />
+                  <div className="w-24 h-16 rounded-lg overflow-hidden bg-zinc-800 relative shrink-0">
+                    <img src={s.thumbnail_url || 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&q=80'} alt={s.title} className="w-full h-full object-cover" />
                     <div className="absolute top-1 left-1">
                       <LiveBadge />
                     </div>
                     <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded font-mono">
-                      {s.viewers}
+                      {s.viewers_count || 0}
                     </span>
                   </div>
                   <div className="flex flex-col justify-center min-w-0">
                     <h4 className="text-white text-sm font-semibold truncate hover:text-coral transition-colors">
                       {s.title}
                     </h4>
-                    <p className="text-gray-400 text-xs mt-0.5">{s.creator}</p>
+                    <p className="text-gray-400 text-xs mt-0.5">{s.user_id}</p>
                     <span className="text-coral text-xs font-medium mt-1">{s.category}</span>
                   </div>
                 </div>
@@ -251,7 +234,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
         {/* Sidebar: Fixed Live Chat Panel */}
         <aside className="watch-sidebar">
           <div className="watch-chat-col h-full">
-            <ChatPanel streamId={streamItem.id} />
+            <ChatPanel streamId={streamItem.id} viewersCount={streamItem.viewers_count || 0} />
           </div>
         </aside>
       </div>

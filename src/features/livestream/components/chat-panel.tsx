@@ -14,17 +14,13 @@ interface ChatMessageItem {
 
 interface ChatPanelProps {
   streamId?: string
+  viewersCount?: number
 }
 
-export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
+export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) {
   const [message, setMessage] = useState('')
-  const [messages, setMessages] = useState<ChatMessageItem[]>([
-    { text: 'This is incredible, look at that nebula ✨', user: 'julesm', avatar: 'JM' },
-    { text: 'The stream latency is super low, amazing 🚀', user: 'alex_r', avatar: 'A' },
-    { text: 'What camera setup are you using for this stream?', user: 'nora.stars', avatar: 'NS' },
-    { text: 'First time catching a live stream here — hi everyone 👋', user: 'the_kid', avatar: 'TK' },
-  ])
-  const [heartCount, setHeartCount] = useState(1420)
+  const [messages, setMessages] = useState<ChatMessageItem[]>([])
+  const [heartCount, setHeartCount] = useState(0)
   const [hearting, setHearting] = useState(false)
 
   // Real-time SSE Connection to Live Chat Room
@@ -97,7 +93,7 @@ export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
             Live Chat Room
           </strong>
           <small className="text-gray-400 text-xs font-medium block mt-0.5">
-            24,812 viewers connected
+            {viewersCount.toLocaleString()} viewers connected
           </small>
         </div>
         <button aria-label="More options" className="text-gray-400 hover:text-white p-1">
@@ -107,17 +103,24 @@ export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
 
       {/* Messages Feed */}
       <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
-        {messages.map((m, i) => (
-          <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
-            <Avatar text={m.avatar} size="normal" />
-            <div className="min-w-0 flex-1">
-              <strong className="text-coral mr-1.5 font-semibold hover:underline cursor-pointer">
-                {m.user}:
-              </strong>
-              <span className="break-words">{m.text}</span>
+        {messages.length > 0 ? (
+          messages.map((m, i) => (
+            <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
+              <Avatar text={m.avatar} size="normal" />
+              <div className="min-w-0 flex-1">
+                <strong className="text-coral mr-1.5 font-semibold hover:underline cursor-pointer">
+                  {m.user}:
+                </strong>
+                <span className="break-words">{m.text}</span>
+              </div>
             </div>
+          ))
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500 text-xs my-auto">
+            <span>Chào mừng tới phòng chat trực tiếp!</span>
+            <span className="text-[11px] mt-1 text-zinc-600">Hãy gửi tin nhắn đầu tiên bên dưới.</span>
           </div>
-        ))}
+        )}
       </div>
 
       {/* Footer Form & Heart Button */}
