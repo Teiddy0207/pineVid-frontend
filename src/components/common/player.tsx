@@ -1,66 +1,77 @@
-import React from 'react'
-import { VideoItem } from '@/src/types'
-import { LiveBadge } from './live-badge'
-import {
-  Play, Eye, MoreHorizontal, ChevronDown, Settings, Grid2X2, Clapperboard
-} from 'lucide-react'
+'use client'
 
-function VolumeIcon() {
-  return (
-    <span className="volume-icon">
-      <span />
-      <span />
-      <span />
-    </span>
-  )
+import React, { useEffect, useRef, useState } from 'react'
+import Hls from 'hls.js'
+import { Play, Pause, Volume2, VolumeX, Maximize, AlertCircle } from 'lucide-react'
+
+interface PlayerProps {
+  item?: any
+  hlsUrl?: string
+  poster?: string
 }
 
-export function Player({ item }: { item: VideoItem }) {
+export function Player({ item, hlsUrl, poster }: PlayerProps) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [streamError, setStreamError] = useState<string | null>(null)
+
+  let streamSrc = hlsUrl || item?.hls_url || item?.hlsUrl || item?.videoUrl
+  if (streamSrc && streamSrc.startsWith('/')) {
+    streamSrc = `http://localhost:9000${streamSrc}`
+  }
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !streamSrc) return
+
+    setStreamError(null)
+
+    if (Hls.isSupported() && streamSrc.includes('.m3u8')) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+      })
+      hls.loadSource(streamSrc)
+      hls.attachMedia(video)
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        video.play().catch(() => setIsPlaying(false))
+      })
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          console.error('HLS stream error:', data)
+          setStreamError(`HLS Stream (${data.type})`)
+        }
+      })
+      return () => {
+        hls.destroy()
+      }
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = streamSrc
+      video.play().catch(() => setIsPlaying(false))
+    } else if (streamSrc) {
+      video.src = streamSrc
+    }
+  }, [streamSrc])
+
   return (
-    <div className="player">
-      <img src={item.image} alt="Video player preview" />
-      <div className="player-shade" />
-      <div className="player-center">
-        <button className="play-button" aria-label="Play video">
-          <Play size={26} fill="currentColor" />
-        </button>
-      </div>
-      <div className="player-top">
-        <LiveBadge />
-        <span>
-          <Eye size={14} /> {item.viewers ?? item.views} watching
-        </span>
-        <button aria-label="More options">
-          <MoreHorizontal size={18} />
-        </button>
-      </div>
-      <div className="player-controls">
-        <div className="progress">
-          <i />
+    <div className="player relative w-full aspect-video rounded-xl bg-black shadow-2xl overflow-hidden group">
+      {streamError ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/90 text-white p-4 text-center">
+          <AlertCircle size={40} className="text-amber-400 mb-2" />
+          <h4 className="font-bold text-lg">Stream Unavailable</h4>
+          <p className="text-sm text-gray-400 max-w-md mt-1">
+            The video stream standard ({streamSrc}) is currently transcoding or unreachable.
+          </p>
         </div>
-        <div className="controls-row">
-          <button aria-label="Play/Pause">
-            <Play size={17} fill="currentColor" />
-          </button>
-          <button aria-label="Volume">
-            <VolumeIcon />
-          </button>
-          <span>01:12:48 / {item.duration}</span>
-          <span className="controls-spacer" />
-          <button>
-            1080p <ChevronDown size={13} />
-          </button>
-          <button aria-label="Settings">
-            <Settings size={16} />
-          </button>
-          <button aria-label="Layout mode">
-            <Grid2X2 size={16} />
-          </button>
-          <button aria-label="Theater mode">
-            <Clapperboard size={16} />
-          </button>
-        </div>
-      </div>
+      ) : (
+        <video
+          ref={videoRef}
+          controls
+          playsInline
+          poster={poster || item?.image}
+          className="w-full h-full object-cover"
+        />
+      )}
     </div>
   )
 }

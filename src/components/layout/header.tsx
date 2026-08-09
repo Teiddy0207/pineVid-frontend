@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Sparkles, Menu, Search, Bell, Video } from 'lucide-react'
+import { Sparkles, Menu, Search, Bell, Video, Upload } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { Role } from '@/src/types'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
@@ -59,10 +59,15 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <Link href="/" className={pathname === '/' ? 'active' : ''}>
           Discover
         </Link>
+        <Link href="/videos" className={pathname === '/videos' ? 'active' : ''}>
+          Studio Library
+        </Link>
+        <Link href="/upload" className={pathname === '/upload' ? 'active' : ''}>
+          Upload
+        </Link>
         <Link href="/channels" className={pathname === '/channels' ? 'active' : ''}>
           Channels
         </Link>
-        <button type="button">Categories</button>
       </nav>
 
       <div className={`header-search ${mobileSearchOpen ? 'mobile-active' : ''}`}>
@@ -82,6 +87,10 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <button className="header-icon" aria-label="Notifications">
           <Bell size={18} />
         </button>
+        
+        <Link href="/upload" className="coral-button rounded-xl gap-2 font-bold px-3.5 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-coral to-rose-500 hover:brightness-110 shadow-lg shadow-coral/25 transition-all">
+          <Upload size={15} /> Upload Video
+        </Link>
         {isStudio && (
           <button
             className="role-switch"

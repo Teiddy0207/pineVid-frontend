@@ -16,20 +16,30 @@ export function HomeView() {
   const [videoItems, setVideoItems] = useState<VideoItem[]>(mockVideos)
 
   useEffect(() => {
+    const sampleImages = [
+      images.space,
+      images.camera,
+      images.city,
+      images.desk,
+      images.ocean,
+      images.studio,
+      images.gaming,
+    ]
+
     videoApi
-      .getPublicVideos(1, 10)
+      .getPublicVideos(1, 12)
       .then((res) => {
         if (res.data && res.data.length > 0) {
-          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
+          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse, idx: number) => ({
             id: v.id,
             title: v.title,
             creator: 'Streamer Pro',
             avatar: 'SP',
-            image: v.thumbnail_url || images.space,
-            views: `${v.views} views`,
-            time: 'Just now',
+            image: v.thumbnail_url || sampleImages[idx % sampleImages.length],
+            views: `${v.views || 0}`,
+            time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
             duration: v.duration || '12:45',
-            category: v.category || 'Science',
+            category: v.category || 'Film',
           }))
           setVideoItems(mapped)
         }

@@ -406,4 +406,58 @@
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 
+/* FLIX CINEMA STREAMING WATCH PAGE STYLING */
+.flix-cinema-view { max-width: 1380px; margin: 0 auto; padding-top: 16px; }
+
+.cinema-player-wrapper { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); background: #000; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 50px rgba(255, 111, 97, 0.12); margin-bottom: 20px; }
+
+.cinema-meta-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 22px 24px; border-radius: 20px; background: rgba(22, 21, 29, 0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.09); margin-bottom: 16px; flex-wrap: wrap; }
+.watch-title-block { flex: 1; min-width: 280px; }
+.cinema-title { font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: -0.03em; line-height: 1.25; margin-bottom: 6px; }
+.cinema-stats { font-size: 13px; color: var(--muted-foreground); font-weight: 500; }
+
+.cinema-action-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.action-pill { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+.action-pill:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); transform: translateY(-1px); }
+.action-pill.active-like { background: rgba(255, 71, 87, 0.2); border-color: rgba(255, 71, 87, 0.4); color: #ff4757; box-shadow: 0 4px 15px rgba(255, 71, 87, 0.25); }
+.action-pill.active-save { background: rgba(124, 58, 237, 0.2); border-color: rgba(124, 58, 237, 0.4); color: #a78bfa; box-shadow: 0 4px 15px rgba(124, 58, 237, 0.25); }
+
+.cinema-creator-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-radius: 18px; background: rgba(22, 21, 29, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 16px; }
+.creator-details { display: flex; flex-direction: column; gap: 2px; }
+.flix-subscribe-btn { background: linear-gradient(135deg, #ff4757, #ff6f61); color: #ffffff; font-size: 13px; font-weight: 700; padding: 10px 22px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: 0 6px 20px rgba(255, 71, 87, 0.35); transition: all 0.2s ease; }
+.flix-subscribe-btn:hover { transform: scale(1.03); filter: brightness(1.1); }
+
+.cinema-description-box { padding: 20px 24px; border-radius: 18px; background: rgba(22, 21, 29, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); }
+.cinema-description-box h3 { font-size: 14px; font-weight: 700; color: #ffffff; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.cinema-description-box p { font-size: 13.5px; color: var(--muted-foreground); line-height: 1.6; }
+.desc-tag { font-size: 11.5px; font-weight: 600; color: var(--primary); background: rgba(255, 111, 97, 0.1); border: 1px solid rgba(255, 111, 97, 0.2); padding: 3px 10px; border-radius: 12px; }
+
+/* Smart Sidebar styling */
+.watch-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.sidebar-tab-switcher { display: flex; align-items: center; background: rgba(22, 21, 29, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 4px; }
+.sidebar-tab-switcher button { flex: 1; height: 38px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; border: 0; background: transparent; color: var(--muted-foreground); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+.sidebar-tab-switcher button.active { background: rgba(255, 111, 97, 0.2); color: #ffffff; border: 1px solid rgba(255, 111, 97, 0.4); }
+
+.upnext-video-list { display: flex; flex-direction: column; gap: 12px; }
+.upnext-card { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 14px; background: rgba(30, 28, 40, 0.5); border: 1px solid rgba(255, 255, 255, 0.07); cursor: pointer; transition: all 0.25s ease; }
+.upnext-card:hover { transform: translateX(3px); background: rgba(35, 32, 48, 0.8); border-color: rgba(255, 111, 97, 0.3); }
+.upnext-thumb { position: relative; width: 110px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; background: #000; flex: 0 0 auto; }
+.upnext-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+.upnext-card:hover .upnext-thumb img { transform: scale(1.08); }
+.upnext-info { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.upnext-info strong { font-size: 13px; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upnext-info small { font-size: 11px; color: var(--muted-foreground); }
+
+/* PAGINATION FOOTER STYLING */
+.pagination-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap; }
+.pagination-limit-selector { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted-foreground); }
+.pagination-limit-selector select { height: 34px; padding: 0 10px; border-radius: 8px; background: rgba(22, 21, 29, 0.9); border: 1px solid rgba(255, 255, 255, 0.15); color: #ffffff; outline: none; cursor: pointer; font-size: 12px; }
+.pagination-info { font-size: 12.5px; color: var(--muted-foreground); }
+.pagination-info strong { color: #ffffff; }
+.pagination-buttons { display: flex; align-items: center; gap: 10px; }
+.page-btn { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.08); color: #ffffff; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+.page-btn:hover:not(:disabled) { background: rgba(255, 111, 97, 0.25); border-color: rgba(255, 111, 97, 0.5); color: #ffffff; }
+.page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.page-number-indicator { font-size: 12.5px; font-weight: 700; color: var(--primary); padding: 4px 10px; border-radius: 8px; background: rgba(255, 111, 97, 0.12); }
+
 
