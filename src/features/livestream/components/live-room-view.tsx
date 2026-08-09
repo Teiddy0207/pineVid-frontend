@@ -7,21 +7,14 @@ import {
   Heart,
   Share2,
   Bookmark,
-  MessageSquare,
-  Eye,
   CheckCircle2,
   Sparkles,
   Radio,
-  Share,
-  ShieldCheck,
-  Zap,
-  Play,
   Users,
-  Clock,
-  Tv
+  Clock
 } from 'lucide-react'
 import { livestreamApi } from '@/src/lib/api/livestream'
-import { liveStreams as mockLiveStreams, images } from '@/src/lib/mock-data'
+import { liveStreams as mockLiveStreams } from '@/src/lib/mock-data'
 import { Player } from '@/src/components/common/player'
 import { LiveBadge } from '@/src/components/common/live-badge'
 import { Avatar } from '@/src/components/common/avatar'
@@ -48,10 +41,12 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
         .then((res) => {
           if (res) {
             setStreamData(res)
+            if (res.viewers_count) {
+              setLikeCount(Math.floor(res.viewers_count / 10))
+            }
           }
         })
-        .catch((err) => {
-          console.error('Failed to fetch livestream by ID:', err)
+        .catch(() => {
           const fallback = mockLiveStreams.find((s) => s.id === id) || mockLiveStreams[0]
           setStreamData(fallback)
         })
@@ -61,9 +56,20 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
   const streamItem = streamData || mockLiveStreams.find((s) => s.id === id) || mockLiveStreams[0]
   const otherStreams = mockLiveStreams.filter((s) => s.id !== streamItem.id)
 
+  const creatorName = streamData?.user_id
+    ? (streamData.user_id.startsWith('usr_') ? `Streamer #${streamData.user_id.slice(-4)}` : streamData.user_id)
+    : (streamItem.creator || 'Luna Chen')
+
+  const creatorAvatar = streamItem.avatar || creatorName.slice(0, 2).toUpperCase()
+
   const handleLikeToggle = () => {
-    setLiked(!liked)
-    setLikeCount((prev) => (liked ? prev - 1 : prev + 1))
+    const newLiked = !liked
+    setLiked(newLiked)
+    setLikeCount((prev) => (newLiked ? prev + 1 : prev - 1))
+
+    if (newLiked) {
+      livestreamApi.sendChatMessage(streamItem.id, 'Viewer', '❤️ liked the live stream!', '❤️').catch(() => {})
+    }
   }
 
   const handleShare = () => {
@@ -124,7 +130,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
 
               <div className="cinema-stats flex items-center gap-4 text-sm text-gray-400 mt-1">
                 <span className="flex items-center gap-1.5 text-coral font-bold">
-                  <Users size={16} /> {streamItem.viewers || streamItem.views || '24.8K'} watching now
+                  <Users size={16} /> {streamItem.viewers_count ? streamItem.viewers_count.toLocaleString() : (streamItem.viewers || '24.8K')} watching now
                 </span>
                 <span>· Started {streamItem.time || '1 hour ago'}</span>
               </div>
@@ -158,10 +164,10 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
           {/* Creator Profile Banner */}
           <div className="cinema-creator-card">
             <div className="flex items-center gap-3">
-              <Avatar text={streamItem.avatar || streamItem.creator || 'LC'} size="large" />
+              <Avatar text={creatorAvatar} size="large" />
               <div className="creator-details">
                 <div className="flex items-center gap-1.5">
-                  <strong className="text-white text-base">{streamItem.creator || 'Luna Chen'}</strong>
+                  <strong className="text-white text-base">{creatorName}</strong>
                   <CheckCircle2 size={15} className="text-cyan-400 fill-cyan-400/20" />
                 </div>
                 <small className="text-gray-400 text-xs">128K Followers · Official Partner Channel</small>

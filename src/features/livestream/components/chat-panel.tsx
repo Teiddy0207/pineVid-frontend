@@ -108,7 +108,7 @@ export function ChatPanel({ streamId = '1' }: ChatPanelProps) {
       <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
         {messages.map((m, i) => (
           <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
-            <Avatar text={m.avatar} size="small" />
+            <Avatar text={m.avatar} size="normal" />
             <div className="min-w-0 flex-1">
               <strong className="text-coral mr-1.5 font-semibold hover:underline cursor-pointer">
                 {m.user}:
