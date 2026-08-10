@@ -17,7 +17,10 @@ import {
   Zap,
   HardDrive,
   ShieldCheck,
-  Cpu
+  Cpu,
+  Image as ImageIcon,
+  Upload,
+  X
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi } from '@/src/lib/api/video'
@@ -35,6 +38,7 @@ export function UploadView() {
   const [category, setCategory] = useState('Film')
   const [visibility, setVisibility] = useState('Public')
   const [thumbnailUrl, setThumbnailUrl] = useState('')
+  const [uploadingThumb, setUploadingThumb] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const processSelectedFile = (selected: File) => {
@@ -242,44 +246,90 @@ export function UploadView() {
               />
             </label>
 
-            <div className="field">
-              <div className="flex items-center justify-between mb-1">
-                <span>Video Thumbnail Image (Ảnh bìa Video VOD)</span>
-                <input
-                  type="file"
-                  id="vod-thumb-input"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      try {
-                        const url = await uploadImageToMinIO(e.target.files[0])
-                        setThumbnailUrl(url)
-                      } catch (err) {
-                        console.error(err)
-                      }
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => document.getElementById('vod-thumb-input')?.click()}
-                  className="text-xs text-coral hover:underline font-semibold flex items-center gap-1"
-                >
-                  📁 Tải ảnh bìa từ máy tính lên MinIO S3
-                </button>
+            <div className="field thumbnail-field-wrapper">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-semibold text-white flex items-center gap-1.5">
+                  <ImageIcon size={16} className="text-coral" /> Video Thumbnail (Ảnh bìa Video)
+                </span>
+                <span className="text-xs text-gray-400 font-normal">Tỉ lệ 16:9 (1280 × 720)</span>
               </div>
+
               <input
-                type="text"
-                placeholder="http://localhost:9000/raw-videos/... hoặc chọn file từ máy tính"
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
+                type="file"
+                id="vod-thumb-input"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    setUploadingThumb(true)
+                    try {
+                      const url = await uploadImageToMinIO(e.target.files[0])
+                      setThumbnailUrl(url)
+                    } catch (err) {
+                      console.error('Thumbnail upload error:', err)
+                      const localUrl = URL.createObjectURL(e.target.files[0])
+                      setThumbnailUrl(localUrl)
+                    } finally {
+                      setUploadingThumb(false)
+                    }
+                  }
+                }}
               />
-              {thumbnailUrl && (
-                <div className="mt-2 w-36 h-24 rounded-xl overflow-hidden border border-white/10 relative shadow-md">
-                  <img src={thumbnailUrl} alt="Thumbnail Preview" className="w-full h-full object-cover" />
+
+              {thumbnailUrl ? (
+                <div className="thumb-preview-box">
+                  <img src={thumbnailUrl} alt="Thumbnail Preview" className="thumb-preview-img" />
+                  <div className="thumb-preview-overlay">
+                    <button
+                      type="button"
+                      className="thumb-btn primary"
+                      onClick={() => document.getElementById('vod-thumb-input')?.click()}
+                    >
+                      <Upload size={14} /> Thay đổi ảnh bìa
+                    </button>
+                    <button
+                      type="button"
+                      className="thumb-btn danger"
+                      onClick={() => setThumbnailUrl('')}
+                    >
+                      <X size={14} /> Xóa ảnh
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`thumb-upload-dropzone ${uploadingThumb ? 'uploading' : ''}`}
+                  onClick={() => document.getElementById('vod-thumb-input')?.click()}
+                >
+                  {uploadingThumb ? (
+                    <div className="flex flex-col items-center gap-2 py-4">
+                      <Loader2 size={24} className="animate-spin text-coral" />
+                      <span className="text-xs text-white font-medium">Đang tải ảnh bìa lên MinIO S3...</span>
+                    </div>
+                  ) : (
+                    <div className="thumb-dropzone-inner">
+                      <div className="thumb-icon-box">
+                        <ImageIcon size={24} className="text-coral" />
+                      </div>
+                      <div className="thumb-dropzone-text">
+                        <strong className="text-sm text-white">Tải ảnh bìa lên từ máy tính</strong>
+                        <span>Nhấp vào đây hoặc kéo thả tập tin hình ảnh (JPG, PNG, WEBP)</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
+
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Hoặc dán link ảnh:</span>
+                <input
+                  type="text"
+                  placeholder="http://localhost:9000/raw-videos/... hoặc link ảnh URL"
+                  value={thumbnailUrl}
+                  onChange={(e) => setThumbnailUrl(e.target.value)}
+                  className="text-xs py-1.5 px-3 h-8 bg-white/5 border border-white/10 rounded-lg text-white flex-1 focus:border-coral outline-none"
+                />
+              </div>
             </div>
           </div>
         </div>

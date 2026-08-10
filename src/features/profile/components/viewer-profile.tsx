@@ -2,13 +2,15 @@
 
 import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Edit3, Film, UploadCloud, Loader2, Image as ImageIcon } from 'lucide-react'
+import { Edit3, Film, UploadCloud, Loader2, Image as ImageIcon, ZoomIn, ZoomOut, Check, Scissors } from 'lucide-react'
+import Cropper from 'react-easy-crop'
 import { Avatar } from '@/src/components/common/avatar'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { VideoCard } from '@/src/components/common/video-card'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { uploadImageToMinIO } from '@/src/lib/api/upload'
+import { getCroppedImg, Area } from '@/src/lib/utils/crop-image'
 import { VideoItem } from '@/src/types'
 
 export function ViewerProfile() {
@@ -23,6 +25,13 @@ export function ViewerProfile() {
   const [editAvatar, setEditAvatar] = useState('')
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  // Cropper states
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null)
+  const [crop, setCrop] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(1)
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
+  const [cropping, setCropping] = useState(false)
 
   useEffect(() => {
     authApi
@@ -62,18 +71,30 @@ export function ViewerProfile() {
     setIsEditing(true)
   }
 
-  const handleAvatarFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
-      setUploadingAvatar(true)
-      try {
-        const minioUrl = await uploadImageToMinIO(file)
-        setEditAvatar(minioUrl)
-      } catch (err) {
-        console.error('Failed to upload avatar to MinIO:', err)
-      } finally {
-        setUploadingAvatar(false)
-      }
+      const url = URL.createObjectURL(file)
+      setImageToCrop(url)
+      setZoom(1)
+      setCrop({ x: 0, y: 0 })
+    }
+  }
+
+  const handleApplyCrop = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return
+    setUploadingAvatar(true)
+    setCropping(true)
+    try {
+      const croppedFile = await getCroppedImg(imageToCrop, croppedAreaPixels)
+      const minioUrl = await uploadImageToMinIO(croppedFile)
+      setEditAvatar(minioUrl)
+      setImageToCrop(null)
+    } catch (err) {
+      console.error('Failed to crop and upload avatar:', err)
+    } finally {
+      setUploadingAvatar(false)
+      setCropping(false)
     }
   }
 
@@ -115,6 +136,76 @@ export function ViewerProfile() {
           <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl relative">
             <h2 className="text-xl font-bold text-white mb-1">Chỉnh Sửa Hồ Sơ (Edit Profile)</h2>
             <p className="text-xs text-zinc-400 mb-6">Cập nhật thông tin cá nhân và tải ảnh đại diện lên MinIO S3.</p>
+
+            {/* Interactive Image Cropper Modal */}
+            {imageToCrop && (
+              <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+                <div className="bg-zinc-900 border border-white/10 rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Scissors size={16} className="text-coral" /> Căn Chỉnh & Cắt Ảnh Đại Diện
+                    </h3>
+                    <span className="text-[11px] text-zinc-400">Kéo di chuyển để vừa khung</span>
+                  </div>
+
+                  <div className="relative w-full h-64 bg-zinc-950 rounded-xl overflow-hidden border border-white/10 shadow-inner">
+                    <Cropper
+                      image={imageToCrop}
+                      crop={crop}
+                      zoom={zoom}
+                      aspect={1}
+                      cropShape="round"
+                      showGrid={false}
+                      onCropChange={setCrop}
+                      onCropComplete={(_, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
+                      onZoomChange={setZoom}
+                    />
+                  </div>
+
+                  {/* Zoom Slider Controls */}
+                  <div className="flex items-center gap-3 bg-zinc-950 p-2.5 rounded-xl border border-white/10">
+                    <ZoomOut size={15} className="text-zinc-400 shrink-0" />
+                    <input
+                      type="range"
+                      min={1}
+                      max={3}
+                      step={0.05}
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      className="w-full accent-coral h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <ZoomIn size={15} className="text-zinc-400 shrink-0" />
+                    <span className="text-xs font-mono text-zinc-400 w-8 text-right">{zoom.toFixed(1)}x</span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setImageToCrop(null)}
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleApplyCrop}
+                      disabled={uploadingAvatar || cropping}
+                      className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white flex items-center gap-1.5 shadow-lg shadow-rose-500/20"
+                    >
+                      {uploadingAvatar ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin" /> Đang cắt & tải lên MinIO...
+                        </>
+                      ) : (
+                        <>
+                          <Check size={13} /> Áp Dụng & Tải Lên MinIO
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               {/* Avatar Preview & Upload */}
