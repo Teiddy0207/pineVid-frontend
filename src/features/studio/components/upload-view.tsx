@@ -38,12 +38,38 @@ export function UploadView() {
   const [category, setCategory] = useState('Film')
   const [visibility, setVisibility] = useState('Public')
   const [thumbnailUrl, setThumbnailUrl] = useState('')
+  const [duration, setDuration] = useState('03:45')
   const [uploadingThumb, setUploadingThumb] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const processSelectedFile = (selected: File) => {
     setFile(selected)
     setTitle(selected.name.replace(/\.[^/.]+$/, ''))
+
+    // Extract exact video duration from selected file
+    try {
+      const tempVideo = document.createElement('video')
+      tempVideo.preload = 'metadata'
+      tempVideo.onloadedmetadata = () => {
+        if (typeof window !== 'undefined' && window.URL) {
+          window.URL.revokeObjectURL(tempVideo.src)
+        }
+        const sec = Math.floor(tempVideo.duration)
+        if (!isNaN(sec) && sec > 0) {
+          const h = Math.floor(sec / 3600)
+          const m = Math.floor((sec % 3600) / 60)
+          const s = sec % 60
+          const formatted = h > 0
+            ? `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+            : `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+          setDuration(formatted)
+        }
+      }
+      tempVideo.src = URL.createObjectURL(selected)
+    } catch (e) {
+      console.error('Failed to extract video duration:', e)
+    }
+
     startSimulatedUpload()
   }
 
@@ -96,6 +122,7 @@ export function UploadView() {
         category,
         file_name: file ? file.name : 'video_file.mp4',
         thumbnail_url: thumbnailUrl,
+        duration: duration || '03:45',
       })
 
       if (file && uploadRes.upload_url) {

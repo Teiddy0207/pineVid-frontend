@@ -56,7 +56,7 @@ export function VideosView() {
             description: v.description || 'No description provided.',
             category: v.category || 'Film',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-            duration: v.duration || '00:00',
+            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
               month: 'short',
               day: 'numeric',
@@ -94,7 +94,7 @@ export function VideosView() {
             description: v.description || 'Public video content.',
             category: v.category || 'Film',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-            duration: v.duration || '12:45',
+            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
               month: 'short',
               day: 'numeric',

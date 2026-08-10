@@ -44,6 +44,7 @@ export const videoApi = {
     category: string
     file_name: string
     thumbnail_url?: string
+    duration?: string
   }) =>
     apiFetch<{ video_id: string; upload_url: string; raw_s3_key: string }>(
       '/studio/upload-url',
@@ -68,4 +69,10 @@ export const videoApi = {
     apiFetch<BackendVideoResponse>(`/studio/videos/${id}/publish`, {
       method: 'POST',
     }),
+
+  recordView: (id: string) =>
+    apiFetch<{ video_id: string; recorded: boolean; total_views: number }>(
+      `/videos/${id}/views`,
+      { method: 'POST' }
+    ),
 }

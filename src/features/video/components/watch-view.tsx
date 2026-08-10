@@ -58,6 +58,24 @@ export function WatchView({ id }: WatchViewProps) {
       .catch((err) => console.error('Failed to load recommended videos:', err))
   }, [id])
 
+  // Record view count after watching for >10 seconds
+  useEffect(() => {
+    if (!id) return
+
+    const timer = setTimeout(() => {
+      videoApi
+        .recordView(id)
+        .then((res) => {
+          if (res && typeof res.total_views === 'number') {
+            setVideoData((prev: any) => (prev ? { ...prev, views: res.total_views } : prev))
+          }
+        })
+        .catch((err) => console.error('Failed to record view count:', err))
+    }, 10000)
+
+    return () => clearTimeout(timer)
+  }, [id])
+
   const item = videoData || {
     id,
     title: `Video #${id?.slice(0, 8) || ''}`,

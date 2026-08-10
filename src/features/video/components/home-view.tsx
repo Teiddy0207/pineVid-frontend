@@ -32,7 +32,7 @@ export function HomeView() {
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             views: `${v.views || 0}`,
             time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
-            duration: v.duration || '12:45',
+            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
             category: v.category || 'Film',
           }))
           setVideoItems(mapped)
