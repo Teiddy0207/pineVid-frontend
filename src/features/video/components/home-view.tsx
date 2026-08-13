@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Play, Users, Radio, Film } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Play, Users, Radio, Film, Search, X } from 'lucide-react'
 import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
@@ -12,15 +12,44 @@ import { VideoItem } from '@/src/types'
 
 export function HomeView() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const searchQuery = searchParams ? searchParams.get('q') || '' : ''
+
   const [videoItems, setVideoItems] = useState<VideoItem[]>([])
   const [liveStreamItems, setLiveStreamItems] = useState<VideoItem[]>([])
+  const [searchResults, setSearchResults] = useState<VideoItem[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     setLoading(true)
 
-    // Fetch personalized "for you" feed from Backend DB (falls back to a
-    // trending ordering server-side for anonymous/cold-start viewers)
+    // If query string q is present, perform search
+    if (searchQuery.trim()) {
+      videoApi
+        .getPublicVideos(1, 24, '', searchQuery.trim())
+        .then((res) => {
+          if (res && res.data) {
+            const mapped: VideoItem[] = res.data.map((v) => ({
+              id: v.id,
+              title: v.title,
+              creator: v.creator?.name || 'Creator',
+              avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
+              avatarUrl: v.creator?.avatar || '',
+              image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
+              views: `${v.views || 0}`,
+              time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
+              duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
+              category: v.category || 'Film',
+            }))
+            setSearchResults(mapped)
+          }
+        })
+        .catch((err) => console.error('Failed to search videos:', err))
+        .finally(() => setLoading(false))
+      return
+    }
+
+    // Otherwise fetch regular personalized feed & live streams
     const fetchVideos = videoApi
       .getPersonalizedFeed(1, 12)
       .then((res) => {
@@ -68,7 +97,7 @@ export function HomeView() {
       .catch((err) => console.error('Failed to load backend streams:', err))
 
     Promise.allSettled([fetchVideos, fetchStreams]).finally(() => setLoading(false))
-  }, [])
+  }, [searchQuery])
 
   const handleWatch = (id: string) => {
     router.push(`/watch/${id}`)
@@ -82,7 +111,48 @@ export function HomeView() {
 
   return (
     <div className="home-view">
-      {/* Desktop Hero Banner */}
+      {searchQuery.trim() ? (
+        <section className="mt-4 space-y-6">
+          <div className="flex items-center justify-between bg-zinc-900/80 border border-white/10 p-4 rounded-2xl">
+            <div>
+              <div className="text-xs font-semibold text-coral flex items-center gap-1.5">
+                <Search size={14} /> Search Results
+              </div>
+              <h1 className="text-xl font-bold text-white mt-0.5">
+                Showing results for "{searchQuery}" ({searchResults.length})
+              </h1>
+            </div>
+            <button
+              onClick={() => router.push('/')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition-colors"
+            >
+              <X size={14} /> Clear Search
+            </button>
+          </div>
+
+          {searchResults.length > 0 ? (
+            <div className="video-grid">
+              {searchResults.map((item) => (
+                <VideoCard
+                  key={item.id}
+                  item={item}
+                  onClick={() => handleWatch(item.id)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="p-12 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center space-y-2">
+              <Search size={36} className="text-zinc-500 mb-1" />
+              <h3 className="text-white font-semibold text-sm">No videos found for "{searchQuery}"</h3>
+              <p className="text-xs text-zinc-400 max-w-sm">
+                Try searching with different keywords or browse categories below.
+              </p>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {/* Desktop Hero Banner */}
       {featuredStream ? (
         <>
           <section className="hero hero-desktop">
@@ -220,6 +290,8 @@ export function HomeView() {
           )}
         </div>
       </section>
+        </>
+      )}
     </div>
   )
 }

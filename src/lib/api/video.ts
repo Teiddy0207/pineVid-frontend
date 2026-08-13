@@ -40,11 +40,12 @@ export interface RecommendedVideoItem {
 }
 
 export const videoApi = {
-  getPublicVideos: (page = 1, limit = 10, category = '') => {
+  getPublicVideos: (page = 1, limit = 10, category = '', q = '') => {
     const query = new URLSearchParams({
       page: page.toString(),
       limit: limit.toString(),
       ...(category ? { category } : {}),
+      ...(q ? { q } : {}),
     })
     return apiFetch<PageResponse<BackendVideoResponse>>(`/videos?${query}`)
   },

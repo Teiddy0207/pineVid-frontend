@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Plus,
   Search,
@@ -27,12 +27,21 @@ import { config } from '@/src/lib/config'
 
 export function VideosView() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const urlQuery = searchParams ? searchParams.get('q') || '' : ''
+
   const [studioVideos, setStudioVideos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'all' | 'published' | 'processing'>('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(urlQuery)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (urlQuery) {
+      setSearchQuery(urlQuery)
+    }
+  }, [urlQuery])
 
   // Pagination states
   const [page, setPage] = useState(1)
@@ -44,12 +53,12 @@ export function VideosView() {
     limit: 10,
   })
 
-  const fetchVideos = useCallback((currentPage: number, currentLimit: number) => {
+  const fetchVideos = useCallback((currentPage: number, currentLimit: number, qTerm: string) => {
     setLoading(true)
     videoApi
       .getStudioVideos(currentPage, currentLimit)
       .then((res) => {
-        if (res && res.data && res.data.length > 0) {
+        if (res && res.data && res.data.length > 0 && !qTerm) {
           const mapped = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
@@ -72,20 +81,20 @@ export function VideosView() {
             setPagination(res.pagination)
           }
         } else {
-          // If studio videos empty, fallback to public videos endpoint
-          fetchPublicFallback(currentPage, currentLimit)
+          // If studio videos empty or query active, fallback to public videos endpoint with q search
+          fetchPublicFallback(currentPage, currentLimit, qTerm)
         }
       })
       .catch(() => {
-        // Unauthenticated studio request fallback to public videos
-        fetchPublicFallback(currentPage, currentLimit)
+        // Unauthenticated studio request fallback to public videos with q search
+        fetchPublicFallback(currentPage, currentLimit, qTerm)
       })
       .finally(() => setLoading(false))
   }, [])
 
-  const fetchPublicFallback = (currentPage: number, currentLimit: number) => {
+  const fetchPublicFallback = (currentPage: number, currentLimit: number, qTerm: string) => {
     videoApi
-      .getPublicVideos(currentPage, currentLimit)
+      .getPublicVideos(currentPage, currentLimit, '', qTerm)
       .then((pubRes) => {
         if (pubRes && pubRes.data) {
           const mapped = pubRes.data.map((v: BackendVideoResponse) => ({
@@ -114,10 +123,10 @@ export function VideosView() {
       .catch((err) => console.error('Failed to fetch public fallback videos:', err))
   }
 
-  // Single effect to handle page & limit changes
+  // Single effect to handle page, limit & search query changes
   useEffect(() => {
-    fetchVideos(page, limit)
-  }, [page, limit, fetchVideos])
+    fetchVideos(page, limit, urlQuery)
+  }, [page, limit, urlQuery, fetchVideos])
 
   // Real-time SSE event listener
   useEffect(() => {
