@@ -3,7 +3,7 @@ import { PageResponse } from './video'
 
 export interface BackendLivestreamResponse {
   id: string
-  user_id: string
+  streamer: { id: string; name: string; avatar: string }
   title: string
   category: string
   thumbnail_url?: string

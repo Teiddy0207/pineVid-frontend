@@ -21,7 +21,7 @@ export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
         {item.live && <LiveBadge />}
       </div>
       <div className="video-copy">
-        <Avatar text={item.avatar} />
+        <Avatar text={item.avatar} image={item.avatarUrl || item.avatar_url} />
         <span>
           <strong>{item.title}</strong>
           <small>

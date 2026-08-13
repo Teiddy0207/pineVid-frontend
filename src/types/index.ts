@@ -16,6 +16,8 @@ export interface VideoItem {
   title: string
   creator: string
   avatar: string
+  avatarUrl?: string
+  avatar_url?: string
   image: string
   views: string
   time: string
@@ -28,6 +30,7 @@ export interface VideoItem {
 }
 
 export interface ChannelItem {
+  id: string
   name: string
   handle: string
   avatar: string

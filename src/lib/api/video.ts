@@ -1,8 +1,15 @@
 import { apiFetch } from './client'
 
+// VideoCreator mirrors the nested creator object from the backend VideoResponse DTO.
+export interface VideoCreator {
+  id: string
+  name: string
+  avatar: string
+}
+
 export interface BackendVideoResponse {
   id: string
-  user_id: string
+  creator: VideoCreator
   title: string
   description: string
   category: string
@@ -13,6 +20,7 @@ export interface BackendVideoResponse {
   duration: string
   views: number
   created_at: string
+  updated_at: string
 }
 
 export interface PageResponse<T> {
@@ -26,6 +34,11 @@ export interface PageResponse<T> {
   }
 }
 
+export interface RecommendedVideoItem {
+  video: BackendVideoResponse
+  predicted_score: number
+}
+
 export const videoApi = {
   getPublicVideos: (page = 1, limit = 10, category = '') => {
     const query = new URLSearchParams({
@@ -35,6 +48,37 @@ export const videoApi = {
     })
     return apiFetch<PageResponse<BackendVideoResponse>>(`/videos?${query}`)
   },
+
+  getVideosByCreator: (creatorId: string, page = 1, limit = 20, category = '') => {
+    const query = new URLSearchParams({
+      user_id: creatorId,
+      page: page.toString(),
+      limit: limit.toString(),
+      ...(category ? { category } : {}),
+    })
+    return apiFetch<PageResponse<BackendVideoResponse>>(`/videos?${query}`)
+  },
+
+  getChannelDetails: (channelId: string) =>
+    apiFetch<{
+      id: string
+      username: string
+      email: string
+      avatar: string
+      bio: string
+      subscribers_count: number
+      total_videos: number
+      total_views: number
+      created_at: string
+    }>(`/channels/${channelId}`),
+
+  // Personalized "for you" feed (Matrix Factorization + SGD). Falls back to a
+  // trending-by-views ordering server-side when the caller is anonymous or
+  // has no interaction history yet (cold start).
+  getPersonalizedFeed: (page = 1, limit = 12) =>
+    apiFetch<PageResponse<RecommendedVideoItem>>(
+      `/videos/feed/personalized?page=${page}&limit=${limit}`
+    ),
 
   getVideoByID: (id: string) => apiFetch<BackendVideoResponse>(`/videos/${id}`),
 
@@ -75,4 +119,31 @@ export const videoApi = {
       `/videos/${id}/views`,
       { method: 'POST' }
     ),
+
+  toggleLike: (id: string) =>
+    apiFetch<{ video_id: string; liked: boolean; total_likes: number }>(
+      `/videos/${id}/like`,
+      { method: 'POST' }
+    ),
+
+  getComments: (id: string, page = 1, limit = 10) =>
+    apiFetch<PageResponse<{
+      id: string
+      video_id: string
+      user: { id: string; name: string; avatar: string }
+      content: string
+      created_at: string
+    }>>(`/videos/${id}/comments?page=${page}&limit=${limit}`),
+
+  createComment: (id: string, content: string) =>
+    apiFetch<{
+      id: string
+      video_id: string
+      user: { id: string; name: string; avatar: string }
+      content: string
+      created_at: string
+    }>(`/videos/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
 }

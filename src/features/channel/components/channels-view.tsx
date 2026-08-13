@@ -12,7 +12,6 @@ export function ChannelsView() {
   const router = useRouter()
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [channelList, setChannelList] = useState<ChannelItem[]>([])
-  const [streamIdMap, setStreamIdMap] = useState<Record<string, string>>({})
   const categories = ['All', 'Gaming', 'Science', 'Music', 'Travel', 'Film']
 
   useEffect(() => {
@@ -20,11 +19,10 @@ export function ChannelsView() {
       .getActiveStreams(1, 20)
       .then((res) => {
         if (res.data && res.data.length > 0) {
-          const idMap: Record<string, string> = {}
           const fetchedChannels: ChannelItem[] = res.data.map((item, idx) => {
-            const channelName = item.user_id ? (item.user_id.startsWith('usr_') ? `Streamer #${item.user_id.slice(-4)}` : item.user_id) : `Streamer #${idx + 1}`
-            idMap[channelName] = item.id
+            const channelName = item.streamer?.name || `Streamer #${idx + 1}`
             return {
+              id: item.id,
               name: channelName,
               handle: `@${channelName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
               avatar: channelName.slice(0, 2).toUpperCase(),
@@ -36,7 +34,6 @@ export function ChannelsView() {
           })
 
           setChannelList(fetchedChannels)
-          setStreamIdMap(idMap)
         }
       })
       .catch((err) => console.error('Failed to load active channels from DB:', err))
@@ -82,7 +79,7 @@ export function ChannelsView() {
       {filteredChannels.length > 0 ? (
         <div className="channel-grid">
           {filteredChannels.map((channel) => (
-            <article className="channel-card" key={channel.name}>
+            <article className="channel-card" key={channel.id}>
               <div className={`channel-cover cover-${channel.color}`} />
               <div className="channel-body">
                 <Avatar text={channel.avatar} size="large" />
@@ -101,10 +98,7 @@ export function ChannelsView() {
                   </span>
                   <button
                     className="outline-small"
-                    onClick={() => {
-                      const targetId = streamIdMap[channel.name] || '1'
-                      router.push(`/live/${targetId}`)
-                    }}
+                    onClick={() => router.push(`/live/${channel.id}`)}
                   >
                     {channel.live ? 'Watch live' : 'View channel'}
                   </button>

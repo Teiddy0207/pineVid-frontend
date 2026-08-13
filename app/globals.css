@@ -787,7 +787,7 @@
 }
 
 .header-left { display: flex; align-items: center; gap: 12px; }
-.mobile-menu { display: none; border: 0; background: none; color: var(--foreground); cursor: pointer; padding: 6px; border-radius: 8px; transition: background 0.2s; }
+.mobile-menu { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; background: none; color: var(--foreground); cursor: pointer; padding: 6px; border-radius: 8px; transition: background 0.2s; }
 .mobile-menu:hover { background: var(--muted); }
 .mobile-search-btn { display: none; border: 0; background: none; color: var(--foreground); cursor: pointer; }
 

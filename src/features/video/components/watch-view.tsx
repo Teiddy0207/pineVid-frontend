@@ -16,8 +16,10 @@ import {
   Play
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { apiFetch } from '@/src/lib/api/client'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
+import { CommentsSection } from './comments-section'
 
 interface WatchViewProps {
   id?: string
@@ -26,20 +28,25 @@ interface WatchViewProps {
 export function WatchView({ id }: WatchViewProps) {
   const router = useRouter()
   const [videoData, setVideoData] = useState<any>(null)
+  const [currentUser, setCurrentUser] = useState<any>(null)
   const [recommendations, setRecommendations] = useState<any[]>([])
   const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState(0)
+  const [likeCount, setLikeCount] = useState(1)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
+    // Fetch logged-in user profile to check ownership
+    apiFetch<any>('/user/profile')
+      .then((res) => setCurrentUser(res))
+      .catch(() => {})
+
     if (id) {
       videoApi
         .getVideoByID(id)
         .then((res) => {
           if (res) {
             setVideoData(res)
-            if (res.views) setLikeCount(Math.floor(res.views / 10))
           }
         })
         .catch((err) => {
@@ -84,9 +91,42 @@ export function WatchView({ id }: WatchViewProps) {
     live: false,
   }
 
+  const creatorName =
+    typeof item.creator === 'object' && item.creator?.name
+      ? item.creator.name
+      : typeof item.creator === 'string'
+      ? item.creator
+      : item.user_name || 'Creator'
+
+  const creatorAvatar =
+    typeof item.creator === 'object' && item.creator?.avatar
+      ? item.creator.avatar
+      : item.user_avatar || ''
+
+  const creatorId =
+    typeof item.creator === 'object' && item.creator?.id
+      ? item.creator.id
+      : item.user_id
+
+  const isOwner =
+    currentUser &&
+    (currentUser.id === creatorId ||
+      currentUser.username === creatorName ||
+      currentUser.email === creatorName)
+
+  const creatorDisplayName = String(creatorName || 'Creator')
+
   const handleLikeToggle = () => {
-    setLiked(!liked)
-    setLikeCount((prev) => (liked ? prev - 1 : prev + 1))
+    if (!id) return
+    videoApi
+      .toggleLike(id)
+      .then((res) => {
+        if (res) {
+          setLiked(res.liked)
+          setLikeCount(res.total_likes)
+        }
+      })
+      .catch((err) => console.error('Failed to toggle like:', err))
   }
 
   const handleShare = () => {
@@ -177,19 +217,59 @@ export function WatchView({ id }: WatchViewProps) {
 
           {/* Creator Profile Banner */}
           <div className="cinema-creator-card">
-            <div className="flex items-center gap-3">
-              <Avatar text={item.creator ? item.creator.slice(0, 2).toUpperCase() : 'SP'} size="large" />
+            <div
+              className="flex items-center gap-3 cursor-pointer group flex-1"
+              onClick={() => {
+                const targetChannel = creatorId || encodeURIComponent(creatorDisplayName)
+                router.push(`/channels/${targetChannel}`)
+              }}
+            >
+              {creatorAvatar ? (
+                <img
+                  src={creatorAvatar}
+                  alt={creatorDisplayName}
+                  className="w-12 h-12 rounded-full object-cover border border-coral/40 shadow-md group-hover:border-coral transition-all"
+                />
+              ) : (
+                <div className="group-hover:scale-105 transition-transform">
+                  <Avatar text={creatorDisplayName.slice(0, 2).toUpperCase()} size="large" />
+                </div>
+              )}
               <div className="creator-details">
                 <div className="flex items-center gap-1.5">
-                  <strong className="text-white text-base">{item.creator || 'Streamer Pro'}</strong>
+                  <strong className="text-white text-base group-hover:text-coral transition-colors">
+                    {creatorDisplayName}
+                  </strong>
                   <CheckCircle2 size={15} className="text-cyan-400 fill-cyan-400/20" />
                 </div>
-                <small className="text-gray-400 text-xs">128K Subscribers · Verified Channel</small>
+                <small className="text-gray-400 text-xs">
+                  {isOwner ? 'Your Official Channel' : 'Verified Creator · Click to view Channel'}
+                </small>
               </div>
             </div>
-            <button className="follow-button flix-subscribe-btn">
-              Subscribe Channel
-            </button>
+
+            {isOwner ? (
+              <button
+                className="follow-button bg-zinc-800 hover:bg-zinc-700 text-gray-200 border border-white/20 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  router.push('/dashboard')
+                }}
+              >
+                Studio Manager (Your Video)
+              </button>
+            ) : (
+              <button
+                className="follow-button flix-subscribe-btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const targetChannel = creatorId || encodeURIComponent(creatorDisplayName)
+                  router.push(`/channels/${targetChannel}`)
+                }}
+              >
+                Subscribe Channel
+              </button>
+            )}
           </div>
 
           {/* Video Description Box */}
@@ -203,6 +283,9 @@ export function WatchView({ id }: WatchViewProps) {
               <span className="desc-tag">#HD</span>
             </div>
           </div>
+
+          {/* Realtime Comments Section Component */}
+          {id && <CommentsSection videoId={id} />}
         </div>
 
         {/* Smart Sidebar: Up Next Queue List */}

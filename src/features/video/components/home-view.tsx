@@ -6,7 +6,7 @@ import { Play, Users, Radio, Film } from 'lucide-react'
 import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
-import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { videoApi } from '@/src/lib/api/video'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { VideoItem } from '@/src/types'
 
@@ -19,16 +19,18 @@ export function HomeView() {
   useEffect(() => {
     setLoading(true)
 
-    // Fetch Videos from Backend DB
+    // Fetch personalized "for you" feed from Backend DB (falls back to a
+    // trending ordering server-side for anonymous/cold-start viewers)
     const fetchVideos = videoApi
-      .getPublicVideos(1, 12)
+      .getPersonalizedFeed(1, 12)
       .then((res) => {
         if (res.data && res.data.length > 0) {
-          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
+          const mapped: VideoItem[] = res.data.map(({ video: v }) => ({
             id: v.id,
             title: v.title,
-            creator: 'Streamer Pro',
-            avatar: 'SP',
+            creator: v.creator?.name || 'Creator',
+            avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
+            avatarUrl: v.creator?.avatar || '',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             views: `${v.views || 0}`,
             time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
@@ -38,7 +40,7 @@ export function HomeView() {
           setVideoItems(mapped)
         }
       })
-      .catch((err) => console.error('Failed to load backend videos:', err))
+      .catch((err) => console.error('Failed to load personalized feed:', err))
 
     // Fetch Live Streams from Backend DB
     const fetchStreams = livestreamApi
@@ -48,8 +50,9 @@ export function HomeView() {
           const mapped: VideoItem[] = res.data.map((item) => ({
             id: item.id,
             title: item.title || 'Live Stream',
-            creator: item.user_id ? (item.user_id.startsWith('usr_') ? `Streamer #${item.user_id.slice(-4)}` : item.user_id) : 'Streamer Pro',
-            avatar: (item.user_id || 'SP').slice(0, 2).toUpperCase(),
+            creator: item.streamer?.name || 'Streamer Pro',
+            avatar: item.streamer?.name ? item.streamer.name.slice(0, 2).toUpperCase() : 'SP',
+            avatarUrl: item.streamer?.avatar || '',
             image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
             views: `${item.viewers_count || 0}`,
             time: 'Live now',

@@ -72,7 +72,6 @@ export const authApi = {
 
     profilePromise = apiFetch<UserProfile>('/user/profile')
       .then((profile) => {
-        // Merge with local avatar if backend didn't return one
         if (!profile.avatar && cachedProfile?.avatar) {
           profile.avatar = cachedProfile.avatar
         }

@@ -71,10 +71,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
     hls_url: 'http://localhost:8082/live/sk_live_8h2k_92md_71px.m3u8',
   }
 
-  const creatorName = streamData?.user_id
-    ? (streamData.user_id.startsWith('usr_') ? `Streamer #${streamData.user_id.slice(-4)}` : streamData.user_id)
-    : 'Streamer Official'
-
+  const creatorName = streamData?.streamer?.name || 'Streamer Official'
   const creatorAvatar = creatorName.slice(0, 2).toUpperCase()
 
   const handleLikeToggle = () => {
@@ -222,7 +219,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
                     <h4 className="text-white text-sm font-semibold truncate hover:text-coral transition-colors">
                       {s.title}
                     </h4>
-                    <p className="text-gray-400 text-xs mt-0.5">{s.user_id}</p>
+                    <p className="text-gray-400 text-xs mt-0.5">{s.streamer?.name || 'Streamer'}</p>
                     <span className="text-coral text-xs font-medium mt-1">{s.category}</span>
                   </div>
                 </div>

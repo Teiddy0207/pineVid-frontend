@@ -25,9 +25,9 @@ export const videos: VideoItem[] = [
 ]
 
 export const channels: ChannelItem[] = [
-  { name: 'Luna Chen', handle: '@lunachen', avatar: 'LC', followers: '128K', live: true, category: 'Science', color: 'violet' },
-  { name: 'Kaito', handle: '@kaito.gg', avatar: 'K', followers: '84K', live: true, category: 'Gaming', color: 'blue' },
-  { name: 'Mara Vale', handle: '@maravale', avatar: 'MV', followers: '62K', live: true, category: 'Music', color: 'coral' },
-  { name: 'Frame by Frame', handle: '@framebyframe', avatar: 'FF', followers: '46K', live: false, category: 'Film', color: 'amber' },
-  { name: 'Atlas Studio', handle: '@atlasstudio', avatar: 'AS', followers: '39K', live: false, category: 'Travel', color: 'green' },
+  { id: 'mock-1', name: 'Luna Chen', handle: '@lunachen', avatar: 'LC', followers: '128K', live: true, category: 'Science', color: 'violet' },
+  { id: 'mock-2', name: 'Kaito', handle: '@kaito.gg', avatar: 'K', followers: '84K', live: true, category: 'Gaming', color: 'blue' },
+  { id: 'mock-3', name: 'Mara Vale', handle: '@maravale', avatar: 'MV', followers: '62K', live: true, category: 'Music', color: 'coral' },
+  { id: 'mock-4', name: 'Frame by Frame', handle: '@framebyframe', avatar: 'FF', followers: '46K', live: false, category: 'Film', color: 'amber' },
+  { id: 'mock-5', name: 'Atlas Studio', handle: '@atlasstudio', avatar: 'AS', followers: '39K', live: false, category: 'Travel', color: 'green' },
 ]

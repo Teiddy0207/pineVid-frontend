@@ -36,7 +36,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
         if (data && data.text) {
           setMessages((prev) => [
             ...prev,
-            { text: data.text, user: data.username || 'Guest', avatar: data.avatar || 'U' },
+            { text: data.text, user: data.user?.name || 'Guest', avatar: data.user?.avatar || 'U' },
           ])
         }
       } catch (err) {
