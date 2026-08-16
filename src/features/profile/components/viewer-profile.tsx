@@ -9,6 +9,7 @@ import { SectionTitle } from '@/src/components/common/section-title'
 import { VideoCard } from '@/src/components/common/video-card'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { followApi, ChannelSummary } from '@/src/lib/api/follow'
 import { uploadImageToMinIO } from '@/src/lib/api/upload'
 import { getCroppedImg, Area } from '@/src/lib/utils/crop-image'
 import { VideoItem } from '@/src/types'
@@ -17,7 +18,8 @@ export function ViewerProfile() {
   const router = useRouter()
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [userVideos, setUserVideos] = useState<VideoItem[]>([])
+  const [historyVideos, setHistoryVideos] = useState<VideoItem[]>([])
+  const [followingChannels, setFollowingChannels] = useState<ChannelSummary[]>([])
   const [activeTab, setActiveTab] = useState<'history' | 'following' | 'saved'>('history')
   const [isEditing, setIsEditing] = useState(false)
   const [editUsername, setEditUsername] = useState('')
@@ -40,24 +42,32 @@ export function ViewerProfile() {
       .catch((err) => console.error('Failed to load profile:', err))
 
     videoApi
-      .getPublicVideos(1, 6)
+      .getWatchHistory(1, 12)
       .then((res) => {
         if (res.data) {
           const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
-            creator: 'Streamer Pro',
-            avatar: 'SP',
+            creator: v.creator?.name || 'Creator',
+            avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
+            avatarUrl: v.creator?.avatar || '',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             views: `${v.views || 0}`,
             time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
             duration: v.duration || '12:45',
             category: v.category || 'Film',
           }))
-          setUserVideos(mapped)
+          setHistoryVideos(mapped)
         }
       })
-      .catch((err) => console.error('Failed to load profile videos:', err))
+      .catch((err) => console.error('Failed to load watch history:', err))
+
+    followApi
+      .listFollowing(1, 50)
+      .then((res) => {
+        if (res.data) setFollowingChannels(res.data)
+      })
+      .catch((err) => console.error('Failed to load followed channels:', err))
   }, [])
 
   const username = profile?.username || 'Streamer Pro'
@@ -308,9 +318,32 @@ export function ViewerProfile() {
         title={activeTab === 'history' ? 'Pick up where you left off' : activeTab === 'following' ? 'Creators you follow' : 'Your saved playlist'}
       />
       
-      {userVideos.length > 0 ? (
+      {activeTab === 'following' ? (
+        followingChannels.length > 0 ? (
+          <div className="video-grid">
+            {followingChannels.map((c) => (
+              <div
+                key={c.id}
+                onClick={() => router.push(`/channels/${c.id}`)}
+                className="cursor-pointer rounded-2xl bg-zinc-900/50 border border-white/10 hover:border-coral/40 transition-all p-5 flex flex-col items-center gap-3 text-center"
+              >
+                <Avatar text={c.username.slice(0, 2).toUpperCase()} image={c.avatar} size="large" />
+                <span className="text-sm font-semibold text-white">{c.username}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+            <Film size={36} className="text-zinc-500 mb-3" />
+            <h3 className="text-white font-semibold mb-1 text-sm">Bạn chưa follow kênh nào</h3>
+            <p className="text-xs text-zinc-400 max-w-sm mb-4">
+              Bấm nút "Subscribe Channel" trên trang video hoặc trang kênh để theo dõi các nhà sáng tạo bạn thích.
+            </p>
+          </div>
+        )
+      ) : historyVideos.length > 0 ? (
         <div className="video-grid">
-          {userVideos.map((v) => (
+          {historyVideos.map((v) => (
             <VideoCard
               key={v.id}
               item={v}

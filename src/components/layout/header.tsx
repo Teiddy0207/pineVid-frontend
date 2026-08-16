@@ -10,6 +10,9 @@ import { authApi, UserProfile } from '@/src/lib/api/auth'
 import { videoApi } from '@/src/lib/api/video'
 import { getAuthToken } from '@/src/lib/api/client'
 
+import { API_BASE_URL } from '@/src/lib/config'
+import { fetchNotifications, markNotificationAsRead, NotificationItem } from '@/src/lib/api/notification'
+
 interface HeaderProps {
   role: Role
   setRole: (role: Role) => void
@@ -21,6 +24,60 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const pathname = usePathname()
   const isStudio = role === 'streamer'
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [unreadCount, setUnreadCount] = useState<number>(0)
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false)
+
+  const loadNotifications = () => {
+    const token = getAuthToken()
+    if (token) {
+      fetchNotifications(token)
+        .then((res) => {
+          if (res && res.data) {
+            setNotifications(res.data)
+            setUnreadCount(res.unread_count || 0)
+          }
+        })
+        .catch(() => {})
+    }
+  }
+
+  // Subscribe to SSE notification stream
+  useEffect(() => {
+    const token = getAuthToken()
+    if (!token) return
+
+    const eventSource = new EventSource(`${API_BASE_URL}/v1/events/notifications`)
+
+    eventSource.onmessage = (event) => {
+      try {
+        const notif: NotificationItem = JSON.parse(event.data)
+        setNotifications((prev) => [notif, ...prev])
+        setUnreadCount((prev) => prev + 1)
+      } catch (err) {
+        // ignore parse error
+      }
+    }
+
+    return () => {
+      eventSource.close()
+    }
+  }, [profile])
+
+  const handleNotificationClick = async (n: NotificationItem) => {
+    const token = getAuthToken()
+    if (token && !n.is_read) {
+      await markNotificationAsRead(token, n.id)
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
+      )
+      setUnreadCount((prev) => Math.max(0, prev - 1))
+    }
+    setShowNotifDropdown(false)
+    if (n.target_url) {
+      router.push(n.target_url)
+    }
+  }
 
   const loadProfile = () => {
     const token = getAuthToken()
@@ -244,9 +301,87 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         >
           <Search size={18} />
         </button>
-        <button className="header-icon" aria-label="Notifications">
-          <Bell size={18} />
-        </button>
+        <div className="relative">
+          <button
+            className="header-icon relative"
+            aria-label="Notifications"
+            onClick={() => {
+              setShowNotifDropdown(!showNotifDropdown)
+              if (!showNotifDropdown && profile) {
+                loadNotifications()
+              }
+            }}
+          >
+            <Bell size={18} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-extrabold text-[10px] rounded-full flex items-center justify-center animate-bounce shadow-lg shadow-rose-500/50">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Real-time Notification Dropdown */}
+          {showNotifDropdown && (
+            <div className="absolute top-[calc(100%+12px)] right-0 w-[340px] sm:w-[380px] max-h-[460px] bg-zinc-950/95 backdrop-blur-2xl border border-white/15 rounded-3xl shadow-2xl shadow-black/90 overflow-hidden z-50 p-3 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 flex flex-col">
+              <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-white/10">
+                <span className="text-[11px] font-bold text-coral uppercase tracking-wider flex items-center gap-1.5">
+                  <Bell size={13} /> Thông báo mới ({unreadCount} chưa đọc)
+                </span>
+                <button
+                  onClick={() => setShowNotifDropdown(false)}
+                  className="text-[10px] text-zinc-400 hover:text-white transition-colors"
+                >
+                  Đóng
+                </button>
+              </div>
+
+              {/* Notification Items List */}
+              <div className="overflow-y-auto space-y-1.5 max-h-[340px] pr-1 scrollbar-thin scrollbar-thumb-zinc-800">
+                {notifications.length > 0 ? (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => handleNotificationClick(n)}
+                      className={`flex items-start gap-3 p-2.5 rounded-2xl border transition-all cursor-pointer group ${
+                        !n.is_read
+                          ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20'
+                          : 'hover:bg-white/10 border-transparent hover:border-white/10'
+                      }`}
+                    >
+                      <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-800 shrink-0 border border-white/15 flex items-center justify-center font-bold text-xs text-white">
+                        {n.sender_avatar ? (
+                          <img src={n.sender_avatar} alt={n.sender_name} className="w-full h-full object-cover" />
+                        ) : (
+                          n.sender_name.slice(0, 2).toUpperCase()
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0 text-left space-y-0.5">
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-xs font-bold text-white group-hover:text-coral transition-colors line-clamp-1">
+                            {n.title}
+                          </h5>
+                          <span className="text-[9px] text-zinc-400 font-mono">
+                            {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300 line-clamp-2 leading-tight">
+                          {n.message}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="py-8 text-center text-xs text-zinc-400 space-y-1">
+                    <Bell size={24} className="mx-auto text-zinc-600 mb-2" />
+                    <p>Chưa có thông báo nào</p>
+                    <p className="text-[10px] text-zinc-500">Thông báo Go-Live hoặc Video mới từ kênh theo dõi sẽ xuất hiện tại đây</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
         
         {/* Direct Go Live Button */}
         <Link

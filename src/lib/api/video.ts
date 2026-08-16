@@ -68,6 +68,7 @@ export const videoApi = {
       avatar: string
       bio: string
       subscribers_count: number
+      is_following: boolean
       total_videos: number
       total_views: number
       created_at: string
@@ -79,6 +80,13 @@ export const videoApi = {
   getPersonalizedFeed: (page = 1, limit = 12) =>
     apiFetch<PageResponse<RecommendedVideoItem>>(
       `/videos/feed/personalized?page=${page}&limit=${limit}`
+    ),
+
+  // Paginated watch history for the current logged-in viewer, most recently
+  // watched first. Requires auth.
+  getWatchHistory: (page = 1, limit = 12) =>
+    apiFetch<PageResponse<BackendVideoResponse>>(
+      `/user/history?page=${page}&limit=${limit}`
     ),
 
   getVideoByID: (id: string) => apiFetch<BackendVideoResponse>(`/videos/${id}`),
@@ -115,6 +123,32 @@ export const videoApi = {
       method: 'POST',
     }),
 
+  updateVideo: (
+    id: string,
+    data: {
+      title?: string
+      description?: string
+      category?: string
+      visibility?: string
+      thumbnail_url?: string
+    }
+  ) =>
+    apiFetch<BackendVideoResponse>(`/studio/videos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  updateThumbnail: (id: string, thumbnail_url: string) =>
+    apiFetch<BackendVideoResponse>(`/studio/videos/${id}/thumbnail`, {
+      method: 'PUT',
+      body: JSON.stringify({ thumbnail_url }),
+    }),
+
+  deleteVideo: (id: string) =>
+    apiFetch<{ message: string }>(`/studio/videos/${id}`, {
+      method: 'DELETE',
+    }),
+
   recordView: (id: string) =>
     apiFetch<{ video_id: string; recorded: boolean; total_views: number }>(
       `/videos/${id}/views`,
@@ -148,3 +182,4 @@ export const videoApi = {
       body: JSON.stringify({ content }),
     }),
 }
+

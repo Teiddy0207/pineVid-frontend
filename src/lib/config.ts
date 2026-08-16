@@ -17,3 +17,6 @@ export const config = {
   // RTMP Encoder Ingestion Server URL (Port 1935)
   rtmpServerUrl: process.env.NEXT_PUBLIC_RTMP_SERVER_URL || 'rtmp://localhost:1935/live',
 }
+
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL.replace(/\/v1$/, '') : 'http://localhost:8080'
+

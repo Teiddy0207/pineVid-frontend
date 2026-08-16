@@ -19,7 +19,10 @@ import {
   List as ListIcon,
   ChevronLeft,
   ChevronRight,
-  Loader2
+  Loader2,
+  Pencil,
+  Trash2,
+  X
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
@@ -36,6 +39,16 @@ export function VideosView() {
   const [searchQuery, setSearchQuery] = useState(urlQuery)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  // Edit modal states
+  const [editingVideo, setEditingVideo] = useState<any | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+  const [editCategory, setEditCategory] = useState('')
+  const [editVisibility, setEditVisibility] = useState('public')
+  const [editThumbnail, setEditThumbnail] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
     if (urlQuery) {
@@ -64,6 +77,7 @@ export function VideosView() {
             title: v.title,
             description: v.description || 'No description provided.',
             category: v.category || 'Film',
+            visibility: v.visibility || 'public',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
@@ -102,6 +116,7 @@ export function VideosView() {
             title: v.title,
             description: v.description || 'Public video content.',
             category: v.category || 'Film',
+            visibility: v.visibility || 'public',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
             duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
             time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
@@ -136,7 +151,7 @@ export function VideosView() {
       try {
         const data = JSON.parse(event.data)
         if (data.video_id) {
-          fetchVideos(page, limit)
+          fetchVideos(page, limit, searchQuery)
         }
       } catch (err) {
         console.error('Error parsing SSE event:', err)
@@ -153,6 +168,50 @@ export function VideosView() {
     navigator.clipboard.writeText(watchUrl)
     setCopiedId(video.id)
     setTimeout(() => setCopiedId(null), 2000)
+  }
+
+  const handleOpenEdit = (v: any) => {
+    setEditingVideo(v)
+    setEditTitle(v.title || '')
+    setEditDesc(v.description || '')
+    setEditCategory(v.category || 'Film')
+    setEditVisibility(v.visibility || 'public')
+    setEditThumbnail(v.image || '')
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editingVideo) return
+    setSaving(true)
+    try {
+      await videoApi.updateVideo(editingVideo.id, {
+        title: editTitle,
+        description: editDesc,
+        category: editCategory,
+        visibility: editVisibility,
+        thumbnail_url: editThumbnail,
+      })
+      setEditingVideo(null)
+      fetchVideos(page, limit, urlQuery)
+    } catch (err) {
+      console.error('Failed to update video:', err)
+      alert('Failed to update video details.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDeleteVideo = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this video?')) return
+    setDeletingId(id)
+    try {
+      await videoApi.deleteVideo(id)
+      fetchVideos(page, limit, urlQuery)
+    } catch (err) {
+      console.error('Failed to delete video:', err)
+      alert('Failed to delete video.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   const filteredVideos = studioVideos.filter((v) => {
@@ -177,7 +236,7 @@ export function VideosView() {
             <Zap size={13} className="text-amber-400" /> Creator Studio Pro
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Video Library</h1>
-          <p className="text-sm text-gray-400">Manage, track transcode status, and share your video content.</p>
+          <p className="text-sm text-gray-400">Manage, edit details, track transcode status, and delete video content.</p>
         </div>
         <button className="coral-button upload-trigger-btn" onClick={() => router.push('/upload')}>
           <Plus size={18} /> Upload Video
@@ -302,6 +361,7 @@ export function VideosView() {
           <div className="job-list">
             {filteredVideos.map((v) => {
               const isProcessing = v.rawStatus === 'processing' || v.status === 'Processing'
+              const isDeleting = deletingId === v.id
               return (
                 <div className={`job-row ${isProcessing ? 'is-transcoding' : ''}`} key={v.id}>
                   <div className="job-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
@@ -335,7 +395,28 @@ export function VideosView() {
                     <Eye size={14} /> {v.views}
                   </span>
 
-                  <div className="row-actions">
+                  <div className="row-actions flex items-center gap-1">
+                    <button
+                      className="icon-action-btn"
+                      onClick={() => handleOpenEdit(v)}
+                      title="Edit Video Details"
+                    >
+                      <Pencil size={15} className="text-amber-400" />
+                    </button>
+
+                    <button
+                      className="icon-action-btn"
+                      onClick={() => handleDeleteVideo(v.id)}
+                      disabled={isDeleting}
+                      title="Delete Video"
+                    >
+                      {isDeleting ? (
+                        <Loader2 size={15} className="animate-spin text-rose-500" />
+                      ) : (
+                        <Trash2 size={15} className="text-rose-400 hover:text-rose-300" />
+                      )}
+                    </button>
+
                     <button
                       className="icon-action-btn"
                       onClick={() => handleCopyLink(v)}
@@ -359,7 +440,7 @@ export function VideosView() {
         ) : (
           <div className="grid-videos-layout">
             {filteredVideos.map((v) => {
-              const isProcessing = v.rawStatus === 'processing' || v.status === 'Processing'
+              const isDeleting = deletingId === v.id
               return (
                 <div className="video-card-grid" key={v.id}>
                   <div className="grid-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
@@ -376,9 +457,25 @@ export function VideosView() {
                     </div>
                     <strong className="grid-title" onClick={() => router.push(`/watch/${v.id}`)}>{v.title}</strong>
                     <p className="grid-desc">{v.description}</p>
-                    <div className="grid-card-foot">
-                      <span>{v.time}</span>
+                    <div className="grid-card-foot flex items-center justify-between mt-3 pt-2 border-t border-white/5">
                       <span className="flex items-center gap-1"><Eye size={12} /> {v.views}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          className="p-1 hover:bg-white/10 rounded text-amber-400"
+                          onClick={() => handleOpenEdit(v)}
+                          title="Edit Details"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          className="p-1 hover:bg-white/10 rounded text-rose-400"
+                          onClick={() => handleDeleteVideo(v.id)}
+                          disabled={isDeleting}
+                          title="Delete Video"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -430,6 +527,106 @@ export function VideosView() {
           </div>
         </div>
       </div>
+
+      {/* Edit Video Modal */}
+      {editingVideo && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#18181b] border border-white/10 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 text-white">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <Pencil size={18} className="text-amber-400" /> Edit Video Details
+              </h3>
+              <button
+                onClick={() => setEditingVideo(null)}
+                className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Title</label>
+                <input
+                  type="text"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Description</label>
+                <textarea
+                  rows={3}
+                  className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1">Category</label>
+                  <select
+                    className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                  >
+                    <option value="Gaming">Gaming</option>
+                    <option value="Music">Music</option>
+                    <option value="Science">Science</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Film">Film</option>
+                    <option value="Lifestyle">Lifestyle</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1">Visibility</label>
+                  <select
+                    className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                    value={editVisibility}
+                    onChange={(e) => setEditVisibility(e.target.value)}
+                  >
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                    <option value="unlisted">Unlisted</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Thumbnail URL</label>
+                <input
+                  type="text"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                  value={editThumbnail}
+                  onChange={(e) => setEditThumbnail(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                onClick={() => setEditingVideo(null)}
+                className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-xl hover:bg-white/5"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveEdit}
+                disabled={saving}
+                className="coral-button px-5 py-2 text-sm flex items-center gap-2"
+              >
+                {saving && <Loader2 size={14} className="animate-spin" />}
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
+

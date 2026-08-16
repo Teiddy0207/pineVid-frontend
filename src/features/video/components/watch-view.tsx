@@ -16,6 +16,7 @@ import {
   Play
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { followApi } from '@/src/lib/api/follow'
 import { apiFetch } from '@/src/lib/api/client'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
@@ -34,6 +35,8 @@ export function WatchView({ id }: WatchViewProps) {
   const [likeCount, setLikeCount] = useState(1)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [isFollowing, setIsFollowing] = useState(false)
+  const [followBusy, setFollowBusy] = useState(false)
 
   useEffect(() => {
     // Fetch logged-in user profile to check ownership
@@ -115,6 +118,24 @@ export function WatchView({ id }: WatchViewProps) {
       currentUser.email === creatorName)
 
   const creatorDisplayName = String(creatorName || 'Creator')
+
+  useEffect(() => {
+    if (!creatorId) return
+    videoApi
+      .getChannelDetails(creatorId)
+      .then((res) => setIsFollowing(!!res?.is_following))
+      .catch(() => {})
+  }, [creatorId])
+
+  const handleFollowToggle = () => {
+    if (!creatorId || followBusy) return
+    setFollowBusy(true)
+    followApi
+      .toggleFollow(creatorId)
+      .then((res) => setIsFollowing(res.following))
+      .catch((err) => console.error('Failed to toggle follow:', err))
+      .finally(() => setFollowBusy(false))
+  }
 
   const handleLikeToggle = () => {
     if (!id) return
@@ -260,14 +281,14 @@ export function WatchView({ id }: WatchViewProps) {
               </button>
             ) : (
               <button
-                className="follow-button flix-subscribe-btn"
+                className={`follow-button flix-subscribe-btn${isFollowing ? ' is-following' : ''}`}
+                disabled={followBusy}
                 onClick={(e) => {
                   e.stopPropagation()
-                  const targetChannel = creatorId || encodeURIComponent(creatorDisplayName)
-                  router.push(`/channels/${targetChannel}`)
+                  handleFollowToggle()
                 }}
               >
-                Subscribe Channel
+                {isFollowing ? 'Following' : 'Subscribe Channel'}
               </button>
             )}
           </div>

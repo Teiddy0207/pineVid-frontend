@@ -19,6 +19,7 @@ import {
   ArrowLeft,
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { followApi } from '@/src/lib/api/follow'
 import { Avatar } from '@/src/components/common/avatar'
 
 interface ChannelDetailViewProps {
@@ -32,46 +33,26 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false)
   const [subscriberCount, setSubscriberCount] = useState<number>(0)
+  const [followBusy, setFollowBusy] = useState<boolean>(false)
   const [copied, setCopied] = useState<boolean>(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [viewMode, setViewMode] = useState<'grid' | 'grouped'>('grid')
 
   useEffect(() => {
-    // Check local subscription state
-    const subKey = `pipevid_sub_${channelId}`
-    const savedSub = localStorage.getItem(subKey)
-    if (savedSub === 'true') {
-      setIsSubscribed(true)
-    }
-
     setLoading(true)
 
-    // 1. Fetch channel profile info
+    // 1. Fetch channel profile info (real follow state + subscriber count)
     videoApi
       .getChannelDetails(channelId)
       .then((res) => {
         if (res) {
           setChannelData(res)
-          const baseSub = res.subscribers_count || 1280
-          setSubscriberCount(savedSub === 'true' ? baseSub + 1 : baseSub)
+          setIsSubscribed(!!res.is_following)
+          setSubscriberCount(res.subscribers_count || 0)
         }
       })
       .catch((err) => {
         console.error('[ChannelDetailView] Failed to load channel info:', err)
-        // Fallback for custom username
-        const fallbackName = channelId.replace(/%20/g, ' ')
-        setChannelData({
-          id: channelId,
-          username: fallbackName,
-          email: `${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, '')}@pipevid.internal`,
-          avatar: '',
-          bio: 'Verified Content Creator on PipeVid platform.',
-          subscribers_count: 1420,
-          total_videos: 0,
-          total_views: 0,
-          created_at: new Date().toISOString(),
-        })
-        setSubscriberCount(savedSub === 'true' ? 1421 : 1420)
       })
 
     // 2. Fetch creator videos
@@ -89,11 +70,18 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
       })
   }, [channelId])
 
-  const handleSubscribeToggle = () => {
-    const nextState = !isSubscribed
-    setIsSubscribed(nextState)
-    setSubscriberCount((prev) => (nextState ? prev + 1 : prev - 1))
-    localStorage.setItem(`pipevid_sub_${channelId}`, nextState ? 'true' : 'false')
+  const handleSubscribeToggle = async () => {
+    if (followBusy) return
+    setFollowBusy(true)
+    try {
+      const res = await followApi.toggleFollow(channelId)
+      setIsSubscribed(res.following)
+      setSubscriberCount(res.followers_count)
+    } catch (err) {
+      console.error('[ChannelDetailView] Failed to toggle follow:', err)
+    } finally {
+      setFollowBusy(false)
+    }
   }
 
   const handleShare = () => {
@@ -213,7 +201,8 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
           <div className="flex items-center gap-3 w-full sm:w-auto self-stretch md:self-end">
             <button
               onClick={handleSubscribeToggle}
-              className={`flex-1 sm:flex-initial px-6 py-3 rounded-2xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-2 shadow-lg ${
+              disabled={followBusy}
+              className={`flex-1 sm:flex-initial px-6 py-3 rounded-2xl text-xs font-bold transition-all duration-300 flex items-center justify-center gap-2 shadow-lg disabled:opacity-60 disabled:cursor-not-allowed ${
                 isSubscribed
                   ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/15'
                   : 'bg-gradient-to-r from-coral via-rose-500 to-pink-600 hover:opacity-95 text-white shadow-coral/25'
