@@ -39,6 +39,15 @@ export interface RecommendedVideoItem {
   predicted_score: number
 }
 
+export interface CommentItem {
+  id: string
+  video_id: string
+  user: { id: string; name: string; avatar: string }
+  content: string
+  parent_id?: string
+  created_at: string
+}
+
 export const videoApi = {
   getPublicVideos: (page = 1, limit = 10, category = '', q = '') => {
     const query = new URLSearchParams({
@@ -96,6 +105,7 @@ export const videoApi = {
     description?: string
     category: string
     file_name: string
+    visibility?: string
     thumbnail_url?: string
     duration?: string
   }) =>
@@ -144,6 +154,14 @@ export const videoApi = {
       body: JSON.stringify({ thumbnail_url }),
     }),
 
+  // Uploads a bilingual (English required, Vietnamese optional) WebVTT
+  // subtitle track, replacing any previous one for this video.
+  uploadSubtitles: (id: string, vttEn: string, vttVi?: string) =>
+    apiFetch<{ success: boolean }>(`/studio/videos/${id}/subtitles`, {
+      method: 'POST',
+      body: JSON.stringify({ vtt_en: vttEn, vtt_vi: vttVi || '' }),
+    }),
+
   deleteVideo: (id: string) =>
     apiFetch<{ message: string }>(`/studio/videos/${id}`, {
       method: 'DELETE',
@@ -162,24 +180,19 @@ export const videoApi = {
     ),
 
   getComments: (id: string, page = 1, limit = 10) =>
-    apiFetch<PageResponse<{
-      id: string
-      video_id: string
-      user: { id: string; name: string; avatar: string }
-      content: string
-      created_at: string
-    }>>(`/videos/${id}/comments?page=${page}&limit=${limit}`),
+    apiFetch<PageResponse<CommentItem>>(
+      `/videos/${id}/comments?page=${page}&limit=${limit}`
+    ),
 
-  createComment: (id: string, content: string) =>
-    apiFetch<{
-      id: string
-      video_id: string
-      user: { id: string; name: string; avatar: string }
-      content: string
-      created_at: string
-    }>(`/videos/${id}/comments`, {
+  getCommentReplies: (parentId: string, page = 1, limit = 10) =>
+    apiFetch<PageResponse<CommentItem>>(
+      `/comments/${parentId}/replies?page=${page}&limit=${limit}`
+    ),
+
+  createComment: (id: string, content: string, parentId?: string) =>
+    apiFetch<CommentItem>(`/videos/${id}/comments`, {
       method: 'POST',
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, ...(parentId ? { parent_id: parentId } : {}) }),
     }),
 }
 

@@ -3,9 +3,7 @@ import { API_BASE_URL } from '../config';
 export interface NotificationItem {
   id: string;
   user_id: string;
-  sender_id: string;
-  sender_name: string;
-  sender_avatar: string;
+  sender: { id: string; name: string; avatar: string };
   type: 'live_start' | 'new_video';
   title: string;
   message: string;

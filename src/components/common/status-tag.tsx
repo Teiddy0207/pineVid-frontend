@@ -25,7 +25,10 @@ export function StatusTag({ status }: { status: string }) {
 
   if (normalized === 'failed') {
     return (
-      <span className="status-badge badge-failed">
+      <span
+        className="status-badge badge-failed"
+        title="Video xử lý thất bại sau 3 lần thử lại. Vui lòng tải lên lại file khác hoặc liên hệ quản trị viên nếu vấn đề tiếp diễn."
+      >
         <AlertCircle size={13} className="badge-icon" />
         <span>Failed</span>
       </span>

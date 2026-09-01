@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { Header } from './header'
+import { Sidebar } from './sidebar'
 import { MobileNav } from './mobile-nav'
 import { Role } from '@/src/types'
 import { Eye, Video, LogOut, LogIn } from 'lucide-react'
@@ -44,7 +45,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         role={role}
         setRole={setRole}
       />
-      <main className="stream-main">{children}</main>
+      <div className="app-body">
+        <Sidebar />
+        <main className="stream-main">{children}</main>
+      </div>
     </div>
   )
 }

@@ -17,10 +17,12 @@ import {
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
-import { apiFetch } from '@/src/lib/api/client'
+import { apiFetch, getAuthToken } from '@/src/lib/api/client'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
 import { CommentsSection } from './comments-section'
+
+import { InteractiveSubtitles } from '@/src/components/video/interactive-subtitles'
 
 interface WatchViewProps {
   id?: string
@@ -37,6 +39,7 @@ export function WatchView({ id }: WatchViewProps) {
   const [copied, setCopied] = useState(false)
   const [isFollowing, setIsFollowing] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
+  const [currentTimeSec, setCurrentTimeSec] = useState(0)
 
   useEffect(() => {
     // Fetch logged-in user profile to check ownership
@@ -89,7 +92,7 @@ export function WatchView({ id }: WatchViewProps) {
   const item = videoData || {
     id,
     title: `Video #${id?.slice(0, 8) || ''}`,
-    category: 'VOD',
+    category: 'Education',
     views: 0,
     live: false,
   }
@@ -139,6 +142,10 @@ export function WatchView({ id }: WatchViewProps) {
 
   const handleLikeToggle = () => {
     if (!id) return
+    if (!getAuthToken()) {
+      router.push(`/login?next=/watch/${id}`)
+      return
+    }
     videoApi
       .toggleLike(id)
       .then((res) => {
@@ -147,7 +154,12 @@ export function WatchView({ id }: WatchViewProps) {
           setLikeCount(res.total_likes)
         }
       })
-      .catch((err) => console.error('Failed to toggle like:', err))
+      .catch((err) => {
+        console.error('Failed to toggle like:', err)
+        if (err.message && err.message.includes('401')) {
+          router.push(`/login?next=/watch/${id}`)
+        }
+      })
   }
 
   const handleShare = () => {
@@ -183,7 +195,7 @@ export function WatchView({ id }: WatchViewProps) {
       <div className="watch-grid">
         <div className="watch-main-col">
           {/* Cinema Ambient Player Container */}
-          <div className="cinema-player-wrapper">
+          <div className="cinema-player-wrapper overflow-hidden rounded-3xl border border-white/10 shadow-2xl relative">
             <Player
               item={{
                 ...item,
@@ -192,6 +204,14 @@ export function WatchView({ id }: WatchViewProps) {
               }}
               hlsUrl={item.hls_url || item.hlsUrl}
               isLive={false}
+              onTimeUpdate={setCurrentTimeSec}
+            />
+            {/* Multilingual Subtitles Overlay */}
+            <InteractiveSubtitles
+              category={item.category || 'Education'}
+              videoTitle={item.title}
+              videoId={item.id}
+              currentTimeSec={currentTimeSec}
             />
           </div>
 

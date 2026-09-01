@@ -10,11 +10,12 @@ interface PlayerProps {
   hlsUrl?: string
   poster?: string
   isLive?: boolean
+  onTimeUpdate?: (currentTimeSec: number) => void
 }
 
 const SAMPLE_HLS_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 
-export function Player({ item, hlsUrl, poster, isLive }: PlayerProps) {
+export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [streamError, setStreamError] = useState<boolean>(false)
   const [activeSrc, setActiveSrc] = useState<string>('')
@@ -37,13 +38,15 @@ export function Player({ item, hlsUrl, poster, isLive }: PlayerProps) {
       src = `${config.srsUrl}/live/sk_live_8h2k_92md_71px.m3u8`
     }
 
+    if (!src) {
+      src = SAMPLE_HLS_STREAM
+    }
+
     if (src) {
       setActiveSrc(src)
       setStreamError(false)
-    } else {
-      setStreamError(true)
     }
-  }, [rawSrc, hlsUrl, item])
+  }, [rawSrc, hlsUrl, item, isLivestream])
 
   useEffect(() => {
     const video = videoRef.current
@@ -181,7 +184,9 @@ export function Player({ item, hlsUrl, poster, isLive }: PlayerProps) {
           ref={videoRef}
           controls
           playsInline
+          crossOrigin="anonymous"
           poster={poster || item?.image || item?.thumbnail_url}
+          onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}
           className="w-full h-full object-cover"
         />
       )}

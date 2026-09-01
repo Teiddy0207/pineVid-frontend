@@ -35,7 +35,7 @@ export function VideosView() {
 
   const [studioVideos, setStudioVideos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'all' | 'published' | 'processing'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'published' | 'processing' | 'replays'>('all')
   const [searchQuery, setSearchQuery] = useState(urlQuery)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -47,6 +47,9 @@ export function VideosView() {
   const [editCategory, setEditCategory] = useState('')
   const [editVisibility, setEditVisibility] = useState('public')
   const [editThumbnail, setEditThumbnail] = useState('')
+  const [editVttEn, setEditVttEn] = useState('')
+  const [editVttVi, setEditVttVi] = useState('')
+  const [savingSubtitles, setSavingSubtitles] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
@@ -89,6 +92,7 @@ export function VideosView() {
             rawStatus: v.status ? v.status.toLowerCase() : 'complete',
             hls_url: v.hls_url,
             views: v.views || 0,
+            isReplay: v.title.startsWith('[Replay]') || v.visibility === 'private',
           }))
           setStudioVideos(mapped)
           if (res.pagination) {
@@ -128,6 +132,7 @@ export function VideosView() {
             rawStatus: 'complete',
             hls_url: v.hls_url,
             views: v.views || 0,
+            isReplay: v.title.startsWith('[Replay]') || v.visibility === 'private',
           }))
           setStudioVideos(mapped)
           if (pubRes.pagination) {
@@ -177,6 +182,17 @@ export function VideosView() {
     setEditCategory(v.category || 'Film')
     setEditVisibility(v.visibility || 'public')
     setEditThumbnail(v.image || '')
+    setEditVttEn('')
+    setEditVttVi('')
+  }
+
+  const handlePublishReplay = (v: any) => {
+    setEditingVideo(v)
+    setEditTitle(v.title.replace(/^\[Replay\]\s*/, '') || '')
+    setEditDesc(v.description || '')
+    setEditCategory(v.category || 'General')
+    setEditVisibility('public')
+    setEditThumbnail(v.image || '')
   }
 
   const handleSaveEdit = async () => {
@@ -200,6 +216,20 @@ export function VideosView() {
     }
   }
 
+  const handleSaveSubtitles = async () => {
+    if (!editingVideo || !editVttEn.trim()) return
+    setSavingSubtitles(true)
+    try {
+      await videoApi.uploadSubtitles(editingVideo.id, editVttEn, editVttVi)
+      alert('Subtitles saved successfully.')
+    } catch (err) {
+      console.error('Failed to upload subtitles:', err)
+      alert('Failed to save subtitles — check the WebVTT format and try again.')
+    } finally {
+      setSavingSubtitles(false)
+    }
+  }
+
   const handleDeleteVideo = async (id: string) => {
     if (!confirm('Are you sure you want to delete this video?')) return
     setDeletingId(id)
@@ -218,13 +248,15 @@ export function VideosView() {
     const matchesSearch = v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.category.toLowerCase().includes(searchQuery.toLowerCase())
 
-    if (activeTab === 'published') return matchesSearch && (v.rawStatus === 'complete' || v.status === 'Complete')
+    if (activeTab === 'published') return matchesSearch && (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay
     if (activeTab === 'processing') return matchesSearch && (v.rawStatus === 'processing' || v.status === 'Processing')
+    if (activeTab === 'replays') return matchesSearch && v.isReplay
     return matchesSearch
   })
 
-  const publishedCount = studioVideos.filter((v) => v.rawStatus === 'complete' || v.status === 'Complete').length
+  const publishedCount = studioVideos.filter((v) => (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay).length
   const processingCount = studioVideos.filter((v) => v.rawStatus === 'processing' || v.status === 'Processing').length
+  const replaysCount = studioVideos.filter((v) => v.isReplay).length
   const totalViews = studioVideos.reduce((acc, v) => acc + (parseInt(v.views) || 0), 0)
 
   return (
@@ -236,7 +268,7 @@ export function VideosView() {
             <Zap size={13} className="text-amber-400" /> Creator Studio Pro
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Video Library</h1>
-          <p className="text-sm text-gray-400">Manage, edit details, track transcode status, and delete video content.</p>
+          <p className="text-sm text-gray-400">Manage, edit details, publish live replays, and delete video content.</p>
         </div>
         <button className="coral-button upload-trigger-btn" onClick={() => router.push('/upload')}>
           <Plus size={18} /> Upload Video
@@ -266,12 +298,12 @@ export function VideosView() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon bg-amber-500/10 text-amber-400">
-            <Clock size={20} />
+          <div className="stat-icon bg-indigo-500/10 text-indigo-400">
+            <Video size={20} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Transcoding</span>
-            <strong className="stat-value text-amber-400">{processingCount}</strong>
+            <span className="stat-label">Live Replays</span>
+            <strong className="stat-value text-indigo-400">{replaysCount}</strong>
           </div>
         </div>
 
@@ -294,13 +326,19 @@ export function VideosView() {
               className={activeTab === 'all' ? 'active' : ''}
               onClick={() => setActiveTab('all')}
             >
-              All Videos <span className="badge-count">{pagination.total_items || studioVideos.length}</span>
+              All Content <span className="badge-count">{pagination.total_items || studioVideos.length}</span>
             </button>
             <button
               className={activeTab === 'published' ? 'active' : ''}
               onClick={() => setActiveTab('published')}
             >
               Published <span className="badge-count bg-emerald-500/20 text-emerald-300">{publishedCount}</span>
+            </button>
+            <button
+              className={activeTab === 'replays' ? 'active' : ''}
+              onClick={() => setActiveTab('replays')}
+            >
+              Live Replays <span className="badge-count bg-purple-500/20 text-purple-300">{replaysCount}</span>
             </button>
             <button
               className={activeTab === 'processing' ? 'active' : ''}
@@ -380,10 +418,20 @@ export function VideosView() {
                     <small className="meta-text">
                       Uploaded on {v.time} · HLS 1080p Multi-bitrate
                     </small>
+                    {v.rawStatus === 'failed' && (
+                      <small className="meta-text text-rose-400">
+                        Video xử lý thất bại sau 3 lần thử lại. Vui lòng tải lên lại file khác hoặc liên hệ quản trị viên nếu vấn đề tiếp diễn.
+                      </small>
+                    )}
                   </div>
 
                   <div className="status-col">
                     <StatusTag status={v.status || 'Complete'} />
+                    {v.isReplay && (
+                      <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-md text-[10px] font-bold">
+                        Replay Draft
+                      </span>
+                    )}
                     {isProcessing && (
                       <span className="live-transcode-badge">
                         <span className="pulse-dot" /> Auto-syncing
@@ -395,7 +443,17 @@ export function VideosView() {
                     <Eye size={14} /> {v.views}
                   </span>
 
-                  <div className="row-actions flex items-center gap-1">
+                  <div className="row-actions flex items-center gap-1.5">
+                    {v.isReplay && (
+                      <button
+                        className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0"
+                        onClick={() => handlePublishReplay(v)}
+                        title="Publish Replay to VOD"
+                      >
+                        Publish VOD 🚀
+                      </button>
+                    )}
+
                     <button
                       className="icon-action-btn"
                       onClick={() => handleOpenEdit(v)}
@@ -604,6 +662,34 @@ export function VideosView() {
                   value={editThumbnail}
                   onChange={(e) => setEditThumbnail(e.target.value)}
                 />
+              </div>
+
+              <div className="border-t border-white/10 pt-3 space-y-2">
+                <label className="block text-xs font-semibold text-gray-400">
+                  Bilingual Subtitles (WebVTT) — paste English (required) and Vietnamese (optional, same cue count/order)
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder={'WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.000\nHello everyone.'}
+                  className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
+                  value={editVttEn}
+                  onChange={(e) => setEditVttEn(e.target.value)}
+                />
+                <textarea
+                  rows={4}
+                  placeholder={'(Optional) WEBVTT\n\n1\n00:00:00.000 --> 00:00:02.000\nXin chào mọi người.'}
+                  className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
+                  value={editVttVi}
+                  onChange={(e) => setEditVttVi(e.target.value)}
+                />
+                <button
+                  onClick={handleSaveSubtitles}
+                  disabled={savingSubtitles || !editVttEn.trim()}
+                  className="glass-button px-4 py-2 text-xs font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {savingSubtitles && <Loader2 size={13} className="animate-spin" />}
+                  Save Subtitles
+                </button>
               </div>
             </div>
 

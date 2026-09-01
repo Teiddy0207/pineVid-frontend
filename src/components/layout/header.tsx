@@ -177,27 +177,6 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         </Link>
       </div>
 
-      <nav className="main-nav">
-        <Link href="/" className={pathname === '/' ? 'active' : ''}>
-          Discover
-        </Link>
-        <Link href="/live/1" className={pathname.startsWith('/live/') ? 'active' : ''}>
-          Live Room
-        </Link>
-        <Link href="/live" className={pathname === '/live' ? 'active' : ''}>
-          Go Live
-        </Link>
-        <Link href="/videos" className={pathname === '/videos' ? 'active' : ''}>
-          Studio Library
-        </Link>
-        <Link href="/upload" className={pathname === '/upload' ? 'active' : ''}>
-          Upload
-        </Link>
-        <Link href="/channels" className={pathname === '/channels' ? 'active' : ''}>
-          Channels
-        </Link>
-      </nav>
-
       <form onSubmit={handleSearchSubmit} className={`header-search relative ${mobileSearchOpen ? 'mobile-active' : ''}`}>
         <Search size={16} className="shrink-0 text-zinc-400 hover:text-white cursor-pointer transition-colors" onClick={handleSearchSubmit} />
         <input
@@ -349,10 +328,10 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                       }`}
                     >
                       <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-800 shrink-0 border border-white/15 flex items-center justify-center font-bold text-xs text-white">
-                        {n.sender_avatar ? (
-                          <img src={n.sender_avatar} alt={n.sender_name} className="w-full h-full object-cover" />
+                        {n.sender.avatar ? (
+                          <img src={n.sender.avatar} alt={n.sender.name} className="w-full h-full object-cover" />
                         ) : (
-                          n.sender_name.slice(0, 2).toUpperCase()
+                          n.sender.name.slice(0, 2).toUpperCase()
                         )}
                       </div>
 

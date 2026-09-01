@@ -36,7 +36,7 @@ export function UploadView() {
   const [title, setTitle] = useState('The quiet art of making a great film')
   const [description, setDescription] = useState('A short film about the details that make a story feel alive.')
   const [category, setCategory] = useState('Film')
-  const [visibility, setVisibility] = useState('Public')
+  const [visibility, setVisibility] = useState('public')
   const [thumbnailUrl, setThumbnailUrl] = useState('')
   const [duration, setDuration] = useState('03:45')
   const [uploadingThumb, setUploadingThumb] = useState(false)
@@ -121,6 +121,7 @@ export function UploadView() {
         description,
         category,
         file_name: file ? file.name : 'video_file.mp4',
+        visibility,
         thumbnail_url: thumbnailUrl,
         duration: duration || '03:45',
       })
@@ -371,9 +372,9 @@ export function UploadView() {
             <label className="field">
               <span><Globe size={14} /> Visibility</span>
               <select value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-                <option value="Public">Public (Everyone can watch)</option>
-                <option value="Unlisted">Unlisted (Anyone with link)</option>
-                <option value="Private">Private (Only you)</option>
+                <option value="public">Public (Everyone can watch)</option>
+                <option value="unlisted">Unlisted (Anyone with link)</option>
+                <option value="private">Private (Only you)</option>
               </select>
             </label>
 
