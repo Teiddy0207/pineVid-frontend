@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { Header } from './header'
 import { Sidebar } from './sidebar'
 import { MobileNav } from './mobile-nav'
+import { PageTransition } from './page-transition'
 import { Role } from '@/src/types'
 import { Eye, Video, LogOut, LogIn } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
@@ -47,7 +48,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
       <div className="app-body">
         <Sidebar />
-        <main className="stream-main">{children}</main>
+        <main className="stream-main">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
     </div>
   )

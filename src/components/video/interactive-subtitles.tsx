@@ -63,7 +63,7 @@ export function InteractiveSubtitles({
     }
 
     recognition.onstart = () => {
-      const displayLang = sttLang === 'auto' ? 'Auto AI Detect' : sttLang
+      const displayLang = sttLang === 'auto' ? 'Tự động AI' : sttLang
       setSttStatus(`🎙️ Đang nhận diện giọng nói tự động (${displayLang})... Hãy phát âm vào Micro!`)
     }
 
@@ -185,11 +185,11 @@ export function InteractiveSubtitles({
       <div className="flex items-center justify-between px-4 py-2 bg-black/60 backdrop-blur-md border-b border-white/10 text-white text-xs">
         <div className="flex items-center gap-2">
           <span className="font-bold text-coral flex items-center gap-1">
-            <Sparkles size={13} /> Dual Subtitles
+            <Sparkles size={13} /> Phụ Đề Song Ngữ
           </span>
           {isEducation && (
             <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-              <BookOpen size={11} /> EdTech Learning Active (Click từ để tra từ điển)
+              <BookOpen size={11} /> Chế Độ Học Tập Đang Bật (Click từ để tra từ điển)
             </span>
           )}
         </div>
@@ -204,7 +204,7 @@ export function InteractiveSubtitles({
             title="Bắt giọng nói âm thanh video trực tiếp thời gian thực (Live Speech-to-Text STT)"
           >
             <span className={`w-2 h-2 rounded-full ${isListening ? 'bg-white animate-ping' : 'bg-rose-500'}`} />
-            {isListening ? 'Live STT Active' : '🎙️ Bắt Giọng Nói'}
+            {isListening ? 'Đang Bắt Giọng Nói' : '🎙️ Bắt Giọng Nói'}
           </button>
 
           <select
@@ -238,7 +238,7 @@ export function InteractiveSubtitles({
               subtitleMode === 'en' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
             }`}
           >
-            English Only
+            Chỉ Tiếng Anh
           </button>
           <button
             onClick={() => setSubtitleMode('vi')}
@@ -302,7 +302,7 @@ export function InteractiveSubtitles({
               ◄ Câu trước
             </button>
             <span className="font-mono">
-              Cue {activeCueIndex + 1} / {cues.length} ({activeCue.start_sec}s - {activeCue.end_sec}s)
+              Câu {activeCueIndex + 1} / {cues.length} ({activeCue.start_sec}s - {activeCue.end_sec}s)
             </span>
             <button
               onClick={() => setActiveCueIndex((prev) => Math.min(cues.length - 1, prev + 1))}
@@ -364,7 +364,7 @@ export function InteractiveSubtitles({
               {/* Multilingual Dictionaries Grid */}
               <div className="p-3 bg-zinc-900/90 rounded-2xl border border-white/10 space-y-2">
                 <span className="text-[10px] font-bold text-coral uppercase tracking-wider flex items-center gap-1">
-                  <Languages size={12} /> Bản dịch đa ngôn ngữ (Multi-language AI Dictionaries):
+                  <Languages size={12} /> Bản dịch đa ngôn ngữ (Từ điển AI đa ngôn ngữ):
                 </span>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div className="bg-zinc-950 p-1.5 rounded-xl border border-white/5">

@@ -2,7 +2,23 @@
 
 import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Edit3, Film, UploadCloud, Loader2, Image as ImageIcon, ZoomIn, ZoomOut, Check, Scissors } from 'lucide-react'
+import {
+  Edit3,
+  Film,
+  UploadCloud,
+  Loader2,
+  Image as ImageIcon,
+  ZoomIn,
+  ZoomOut,
+  Check,
+  Scissors,
+  Gamepad2,
+  Music,
+  FlaskConical,
+  Plane,
+  Clapperboard,
+  Coffee,
+} from 'lucide-react'
 import Cropper from 'react-easy-crop'
 import { Avatar } from '@/src/components/common/avatar'
 import { SectionTitle } from '@/src/components/common/section-title'
@@ -12,15 +28,46 @@ import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi, ChannelSummary } from '@/src/lib/api/follow'
 import { uploadImageToMinIO } from '@/src/lib/api/upload'
 import { getCroppedImg, Area } from '@/src/lib/utils/crop-image'
+import { useToast } from '@/src/components/common/toast-provider'
 import { VideoItem } from '@/src/types'
+import { formatViews, formatRelativeTime } from '@/src/lib/utils/format'
+
+const PREFERENCE_CATEGORIES = [
+  { name: 'Gaming', icon: Gamepad2 },
+  { name: 'Music', icon: Music },
+  { name: 'Science', icon: FlaskConical },
+  { name: 'Travel', icon: Plane },
+  { name: 'Film', icon: Clapperboard },
+  { name: 'Lifestyle', icon: Coffee },
+]
+
+function toVideoItem(v: BackendVideoResponse): VideoItem {
+  return {
+    id: v.id,
+    title: v.title,
+    creator: v.creator?.name || 'Nhà sáng tạo',
+    avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'NS',
+    avatarUrl: v.creator?.avatar || '',
+    image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
+    views: formatViews(v.views),
+    time: formatRelativeTime(v.created_at),
+    duration: v.duration || '12:45',
+    category: v.category || 'Film',
+  }
+}
 
 export function ViewerProfile() {
   const router = useRouter()
+  const toast = useToast()
   const avatarFileRef = useRef<HTMLInputElement>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [historyVideos, setHistoryVideos] = useState<VideoItem[]>([])
+  const [savedVideos, setSavedVideos] = useState<VideoItem[]>([])
   const [followingChannels, setFollowingChannels] = useState<ChannelSummary[]>([])
-  const [activeTab, setActiveTab] = useState<'history' | 'following' | 'saved'>('history')
+  const [activeTab, setActiveTab] = useState<'history' | 'following' | 'saved' | 'preferences'>('history')
+  const [preferredCategories, setPreferredCategories] = useState<string[]>([])
+  const [prefsLoaded, setPrefsLoaded] = useState(false)
+  const [savingPrefs, setSavingPrefs] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editUsername, setEditUsername] = useState('')
   const [editEmail, setEditEmail] = useState('')
@@ -44,23 +91,16 @@ export function ViewerProfile() {
     videoApi
       .getWatchHistory(1, 12)
       .then((res) => {
-        if (res.data) {
-          const mapped: VideoItem[] = res.data.map((v: BackendVideoResponse) => ({
-            id: v.id,
-            title: v.title,
-            creator: v.creator?.name || 'Creator',
-            avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
-            avatarUrl: v.creator?.avatar || '',
-            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-            views: `${v.views || 0}`,
-            time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
-            duration: v.duration || '12:45',
-            category: v.category || 'Film',
-          }))
-          setHistoryVideos(mapped)
-        }
+        if (res.data) setHistoryVideos(res.data.map(toVideoItem))
       })
       .catch((err) => console.error('Failed to load watch history:', err))
+
+    videoApi
+      .getSavedVideos(1, 12)
+      .then((res) => {
+        if (res.data) setSavedVideos(res.data.map(toVideoItem))
+      })
+      .catch((err) => console.error('Failed to load saved videos:', err))
 
     followApi
       .listFollowing(1, 50)
@@ -79,6 +119,33 @@ export function ViewerProfile() {
     setEditEmail(profile?.email || 'streamer@pipevid.com')
     setEditAvatar(profile?.avatar || '')
     setIsEditing(true)
+  }
+
+  const loadPreferences = () => {
+    authApi
+      .getPreferences()
+      .then((res) => setPreferredCategories(res?.categories || []))
+      .catch((err) => console.error('Failed to load category preferences:', err))
+      .finally(() => setPrefsLoaded(true))
+  }
+
+  const togglePreferenceCategory = (name: string) => {
+    setPreferredCategories((prev) =>
+      prev.includes(name) ? prev.filter((c) => c !== name) : [...prev, name]
+    )
+  }
+
+  const handleSavePreferences = async () => {
+    setSavingPrefs(true)
+    try {
+      await authApi.setPreferences(preferredCategories)
+      toast.success('Đã lưu sở thích của bạn. Trang chủ sẽ gợi ý nội dung phù hợp hơn.')
+    } catch (err) {
+      console.error('Failed to save category preferences:', err)
+      toast.error('Không thể lưu sở thích. Vui lòng thử lại.')
+    } finally {
+      setSavingPrefs(false)
+    }
   }
 
   const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -119,8 +186,10 @@ export function ViewerProfile() {
       })
       if (updated) setProfile(updated)
       setIsEditing(false)
+      toast.success('Đã cập nhật hồ sơ')
     } catch (err) {
       console.error('Failed to update profile:', err)
+      toast.error('Không thể lưu hồ sơ. Vui lòng thử lại.')
     } finally {
       setSaving(false)
     }
@@ -131,12 +200,12 @@ export function ViewerProfile() {
       <div className="profile-hero">
         <Avatar text={initials} image={profile?.avatar} size="large" />
         <div className="profile-meta">
-          <p className="eyebrow">Your profile</p>
+          <p className="eyebrow">Hồ sơ của bạn</p>
           <h1>{username}</h1>
-          <p>@{email.split('@')[0]} · {profile?.created_at ? `Joined ${new Date(profile.created_at).toLocaleDateString()}` : 'Joined August 2026'}</p>
+          <p>@{email.split('@')[0]} · {profile?.created_at ? `Đã tham gia ${new Date(profile.created_at).toLocaleDateString()}` : 'Đã tham gia tháng 8 năm 2026'}</p>
         </div>
         <button className="outline-small profile-edit-btn" onClick={handleOpenEdit}>
-          <Edit3 size={14} /> Edit profile
+          <Edit3 size={14} /> Chỉnh sửa hồ sơ
         </button>
       </div>
 
@@ -144,7 +213,7 @@ export function ViewerProfile() {
       {isEditing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl relative">
-            <h2 className="text-xl font-bold text-white mb-1">Chỉnh Sửa Hồ Sơ (Edit Profile)</h2>
+            <h2 className="text-xl font-bold text-white mb-1">Chỉnh Sửa Hồ Sơ</h2>
             <p className="text-xs text-zinc-400 mb-6">Cập nhật thông tin cá nhân và tải ảnh đại diện lên MinIO S3.</p>
 
             {/* Interactive Image Cropper Modal */}
@@ -222,7 +291,7 @@ export function ViewerProfile() {
               <div className="flex items-center gap-4 p-3 bg-zinc-950 rounded-xl border border-white/10">
                 <Avatar text={initials} image={editAvatar} size="large" />
                 <div className="flex-1 min-w-0">
-                  <span className="block text-xs font-semibold text-zinc-300 mb-1">Ảnh Đại Diện (Avatar)</span>
+                  <span className="block text-xs font-semibold text-zinc-300 mb-1">Ảnh Đại Diện</span>
                   <input
                     type="file"
                     ref={avatarFileRef}
@@ -250,7 +319,7 @@ export function ViewerProfile() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-1">Tên hiển thị (Username)</label>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">Tên hiển thị</label>
                 <input
                   type="text"
                   className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-coral"
@@ -297,39 +366,107 @@ export function ViewerProfile() {
           className={activeTab === 'history' ? 'active' : ''}
           onClick={() => setActiveTab('history')}
         >
-          Watch history
+          Lịch sử xem
         </button>
         <button
           className={activeTab === 'following' ? 'active' : ''}
           onClick={() => setActiveTab('following')}
         >
-          Following
+          Đang theo dõi
         </button>
         <button
           className={activeTab === 'saved' ? 'active' : ''}
           onClick={() => setActiveTab('saved')}
         >
-          Saved videos
+          Video đã lưu
+        </button>
+        <button
+          className={activeTab === 'preferences' ? 'active' : ''}
+          onClick={() => {
+            setActiveTab('preferences')
+            if (!prefsLoaded) loadPreferences()
+          }}
+        >
+          Sở thích
         </button>
       </div>
 
       <SectionTitle
-        eyebrow={activeTab === 'history' ? 'Recently watched' : activeTab === 'following' ? 'Subscribed channels' : 'Bookmarked content'}
-        title={activeTab === 'history' ? 'Pick up where you left off' : activeTab === 'following' ? 'Creators you follow' : 'Your saved playlist'}
+        eyebrow={
+          activeTab === 'history'
+            ? 'Đã xem gần đây'
+            : activeTab === 'following'
+            ? 'Kênh đã đăng ký'
+            : activeTab === 'preferences'
+            ? 'Cá nhân hoá gợi ý'
+            : 'Nội dung đã lưu'
+        }
+        title={
+          activeTab === 'history'
+            ? 'Tiếp tục từ nơi bạn đã dừng lại'
+            : activeTab === 'following'
+            ? 'Nhà sáng tạo bạn theo dõi'
+            : activeTab === 'preferences'
+            ? 'Thể loại bạn quan tâm'
+            : 'Danh sách đã lưu của bạn'
+        }
       />
-      
-      {activeTab === 'following' ? (
+
+      {activeTab === 'preferences' ? (
+        !prefsLoaded ? (
+          <div className="p-8 text-center text-zinc-400 flex items-center justify-center gap-2">
+            <Loader2 size={18} className="animate-spin" /> Đang tải sở thích...
+          </div>
+        ) : (
+          <div>
+            <p className="text-xs text-zinc-400 mb-4 max-w-lg">
+              Chọn thể loại bạn quan tâm để trang chủ gợi ý video phù hợp hơn. Bạn có thể cập nhật lại bất cứ lúc nào.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5 max-w-2xl">
+              {PREFERENCE_CATEGORIES.map(({ name, icon: Icon }) => {
+                const isSelected = preferredCategories.includes(name)
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => togglePreferenceCategory(name)}
+                    className={`text-left p-4 rounded-2xl border transition-all ${
+                      isSelected
+                        ? 'border-coral bg-coral/10 shadow-lg shadow-coral/10'
+                        : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
+                    }`}
+                  >
+                    <Icon size={20} className={isSelected ? 'text-coral' : 'text-zinc-400'} />
+                    <div className={`mt-2 font-semibold text-sm ${isSelected ? 'text-white' : 'text-zinc-200'}`}>
+                      {name}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            <button
+              onClick={handleSavePreferences}
+              disabled={savingPrefs}
+              className="coral-button px-5 py-2.5 rounded-xl text-sm flex items-center gap-2 disabled:opacity-60"
+            >
+              {savingPrefs && <Loader2 size={14} className="animate-spin" />}
+              {savingPrefs ? 'Đang lưu...' : 'Lưu sở thích'}
+            </button>
+          </div>
+        )
+      ) : activeTab === 'following' ? (
         followingChannels.length > 0 ? (
           <div className="video-grid">
             {followingChannels.map((c) => (
-              <div
+              <button
                 key={c.id}
+                type="button"
                 onClick={() => router.push(`/channels/${c.id}`)}
                 className="cursor-pointer rounded-2xl bg-zinc-900/50 border border-white/10 hover:border-coral/40 transition-all p-5 flex flex-col items-center gap-3 text-center"
               >
                 <Avatar text={c.username.slice(0, 2).toUpperCase()} image={c.avatar} size="large" />
                 <span className="text-sm font-semibold text-white">{c.username}</span>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -338,6 +475,22 @@ export function ViewerProfile() {
             <h3 className="text-white font-semibold mb-1 text-sm">Bạn chưa follow kênh nào</h3>
             <p className="text-xs text-zinc-400 max-w-sm mb-4">
               Bấm nút "Subscribe Channel" trên trang video hoặc trang kênh để theo dõi các nhà sáng tạo bạn thích.
+            </p>
+          </div>
+        )
+      ) : activeTab === 'saved' ? (
+        savedVideos.length > 0 ? (
+          <div className="video-grid">
+            {savedVideos.map((v) => (
+              <VideoCard key={v.id} item={v} onClick={() => router.push(`/watch/${v.id}`)} />
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+            <Film size={36} className="text-zinc-500 mb-3" />
+            <h3 className="text-white font-semibold mb-1 text-sm">Bạn chưa lưu video nào</h3>
+            <p className="text-xs text-zinc-400 max-w-sm mb-4">
+              Bấm nút "Save" trên trang xem video để lưu video vào đây, xem lại bất cứ lúc nào.
             </p>
           </div>
         )

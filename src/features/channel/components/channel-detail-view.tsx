@@ -129,7 +129,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
         className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors py-1"
         onClick={() => router.push('/channels')}
       >
-        <ArrowLeft size={16} /> Back to Channels List
+        <ArrowLeft size={16} /> Về danh sách Kênh
       </button>
 
       {/* Hero Channel Card */}
@@ -139,7 +139,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-rose-500/20 via-transparent to-black/60" />
           <div className="absolute top-4 right-4 flex gap-2">
             <span className="bg-black/40 backdrop-blur-md border border-white/15 px-3 py-1 rounded-full text-xs font-semibold text-white flex items-center gap-1.5">
-              <Sparkles size={13} className="text-amber-400" /> Official Channel
+              <Sparkles size={13} className="text-amber-400" /> Kênh chính thức
             </span>
           </div>
         </div>
@@ -160,7 +160,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                   <Avatar text={displayName.slice(0, 2).toUpperCase()} size="large" />
                 </div>
               )}
-              <span className="absolute bottom-2 right-2 w-4 h-4 bg-emerald-500 rounded-full border-2 border-zinc-950 shadow" title="Online" />
+              <span className="absolute bottom-2 right-2 w-4 h-4 bg-emerald-500 rounded-full border-2 border-zinc-950 shadow" title="Đang online" />
             </div>
 
             {/* Name & Stats */}
@@ -171,7 +171,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 </h1>
                 <CheckCircle2 size={20} className="text-cyan-400 fill-cyan-400/20" />
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-coral/15 border border-coral/30 text-coral font-bold">
-                  Verified Creator
+                  Nhà sáng tạo đã xác minh
                 </span>
               </div>
 
@@ -181,17 +181,17 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
               <div className="flex items-center gap-4 text-xs text-zinc-300 pt-1 flex-wrap">
                 <span className="flex items-center gap-1.5 font-semibold text-white">
                   <Users size={14} className="text-coral" />
-                  {subscriberCount.toLocaleString()} subscribers
+                  {subscriberCount.toLocaleString()} người theo dõi
                 </span>
                 <span className="text-zinc-600">•</span>
                 <span className="flex items-center gap-1.5 text-zinc-300">
                   <Video size={14} className="text-cyan-400" />
-                  {videos.length} videos
+                  {videos.length} video
                 </span>
                 <span className="text-zinc-600">•</span>
                 <span className="flex items-center gap-1.5 text-zinc-300">
                   <Eye size={14} className="text-purple-400" />
-                  {(channelData?.total_views || videos.reduce((acc, v) => acc + (v.views || 0), 0)).toLocaleString()} total views
+                  {(channelData?.total_views || videos.reduce((acc, v) => acc + (v.views || 0), 0)).toLocaleString()} lượt xem
                 </span>
               </div>
             </div>
@@ -210,11 +210,11 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
             >
               {isSubscribed ? (
                 <>
-                  <BellOff size={15} /> Subscribed
+                  <BellOff size={15} /> Đang theo dõi
                 </>
               ) : (
                 <>
-                  <Bell size={15} /> Subscribe Channel
+                  <Bell size={15} /> Theo dõi kênh
                 </>
               )}
             </button>
@@ -222,19 +222,19 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
             <button
               onClick={handleShare}
               className="p-3 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 border border-white/10 text-zinc-300 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5"
-              title="Share Channel"
+              title="Chia sẻ kênh"
             >
               <Share2 size={16} />
-              <span className="hidden sm:inline">{copied ? 'Copied!' : 'Share'}</span>
+              <span className="hidden sm:inline">{copied ? 'Đã sao chép!' : 'Chia sẻ'}</span>
             </button>
           </div>
         </div>
 
         {/* Bio / Description strip */}
         <div className="px-6 py-3 border-t border-white/5 bg-black/20 flex items-center justify-between text-xs text-zinc-400">
-          <p className="line-clamp-1">{channelData?.bio || 'Creator content channel on PipeVid Platform.'}</p>
+          <p className="line-clamp-1">{channelData?.bio || 'Kênh nội dung của nhà sáng tạo trên nền tảng PipeVid.'}</p>
           <span className="flex items-center gap-1 shrink-0 text-zinc-500">
-            <Calendar size={13} /> Joined {channelData?.created_at ? new Date(channelData.created_at).getFullYear() : '2026'}
+            <Calendar size={13} /> Tham gia {channelData?.created_at ? new Date(channelData.created_at).getFullYear() : '2026'}
           </span>
         </div>
       </div>
@@ -244,9 +244,9 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Video className="text-coral" size={20} /> Creator Videos ({filteredVideos.length})
+              <Video className="text-coral" size={20} /> Video của nhà sáng tạo ({filteredVideos.length})
             </h2>
-            <p className="text-xs text-zinc-400">Explore videos published by {displayName} split by category</p>
+            <p className="text-xs text-zinc-400">Khám phá video do {displayName} đăng, phân theo thể loại</p>
           </div>
 
           {/* View mode switcher */}
@@ -257,7 +257,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 viewMode === 'grid' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <Grid size={14} /> Category Grid
+              <Grid size={14} /> Lưới thể loại
             </button>
             <button
               onClick={() => setViewMode('grouped')}
@@ -265,7 +265,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 viewMode === 'grouped' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <Layers size={14} /> Grouped by Category
+              <Layers size={14} /> Nhóm theo thể loại
             </button>
           </div>
         </div>
@@ -283,7 +283,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                     : 'bg-zinc-900/60 border-white/10 text-zinc-400 hover:border-white/20 hover:text-white'
                 }`}
               >
-                {cat} {cat === 'All' ? `(${videos.length})` : `(${videos.filter((v) => v.category === cat).length})`}
+                {cat === 'All' ? 'Tất cả' : cat} {cat === 'All' ? `(${videos.length})` : `(${videos.filter((v) => v.category === cat).length})`}
               </button>
             ))}
           </div>
@@ -315,8 +315,8 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-coral inline-block" />
-                  {catName} Category
-                  <span className="text-xs font-normal text-zinc-400">({catVideos.length} videos)</span>
+                  Thể loại {catName}
+                  <span className="text-xs font-normal text-zinc-400">({catVideos.length} video)</span>
                 </h3>
                 <button
                   onClick={() => {
@@ -325,7 +325,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                   }}
                   className="text-xs text-coral hover:underline font-semibold"
                 >
-                  View all in {catName} →
+                  Xem tất cả trong {catName} →
                 </button>
               </div>
 
@@ -386,9 +386,9 @@ function VideoCard({ video, onSelect }: { video: BackendVideoResponse; onSelect:
 
         <div className="flex items-center justify-between text-xs text-zinc-400 pt-1 border-t border-white/5">
           <span className="flex items-center gap-1 text-zinc-400">
-            <Eye size={13} className="text-zinc-500" /> {(video.views || 0).toLocaleString()} views
+            <Eye size={13} className="text-zinc-500" /> {(video.views || 0).toLocaleString()} lượt xem
           </span>
-          <span>{video.created_at ? new Date(video.created_at).toLocaleDateString() : 'Recently'}</span>
+          <span>{video.created_at ? new Date(video.created_at).toLocaleDateString() : 'Gần đây'}</span>
         </div>
       </div>
     </article>
@@ -401,9 +401,9 @@ function EmptyCategoryState({ category }: { category: string }) {
       <div className="w-14 h-14 rounded-2xl bg-coral/10 border border-coral/20 flex items-center justify-center text-coral mb-1">
         <Video size={28} />
       </div>
-      <h3 className="text-white font-bold text-base">No Videos Found in "{category}"</h3>
+      <h3 className="text-white font-bold text-base">Không tìm thấy video nào trong "{category}"</h3>
       <p className="text-xs text-zinc-400 max-w-sm">
-        This content creator hasn't published any videos in this category yet. Select another category tab above to view videos.
+        Nhà sáng tạo này chưa đăng video nào trong thể loại này. Hãy chọn một thể loại khác ở trên để xem video.
       </p>
     </div>
   )

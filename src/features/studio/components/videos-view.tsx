@@ -22,21 +22,27 @@ import {
   Loader2,
   Pencil,
   Trash2,
-  X
+  X,
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { config } from '@/src/lib/config'
+import { useToast } from '@/src/components/common/toast-provider'
 
 export function VideosView() {
   const router = useRouter()
+  const toast = useToast()
   const searchParams = useSearchParams()
   const urlQuery = searchParams ? searchParams.get('q') || '' : ''
 
   const [studioVideos, setStudioVideos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [activeTab, setActiveTab] = useState<'all' | 'published' | 'processing' | 'replays'>('all')
   const [searchQuery, setSearchQuery] = useState(urlQuery)
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQuery)
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -52,12 +58,25 @@ export function VideosView() {
   const [savingSubtitles, setSavingSubtitles] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [retryingId, setRetryingId] = useState<string | null>(null)
 
   useEffect(() => {
     if (urlQuery) {
       setSearchQuery(urlQuery)
+      setDebouncedQuery(urlQuery)
     }
   }, [urlQuery])
+
+  // Debounce the search box so we don't hit the server on every keystroke —
+  // this drives the real server-side studio search (see fetchVideos below).
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      setDebouncedQuery(searchQuery)
+      setPage(1)
+    }, 400)
+    return () => clearTimeout(handle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery])
 
   // Pagination states
   const [page, setPage] = useState(1)
@@ -72,13 +91,14 @@ export function VideosView() {
   const fetchVideos = useCallback((currentPage: number, currentLimit: number, qTerm: string) => {
     setLoading(true)
     videoApi
-      .getStudioVideos(currentPage, currentLimit)
+      .getStudioVideos(currentPage, currentLimit, qTerm)
       .then((res) => {
-        if (res && res.data && res.data.length > 0 && !qTerm) {
+        setLoadError(false)
+        if (res && res.data) {
           const mapped = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
-            description: v.description || 'No description provided.',
+            description: v.description || 'Chưa có mô tả.',
             category: v.category || 'Film',
             visibility: v.visibility || 'public',
             image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
@@ -87,7 +107,7 @@ export function VideosView() {
               month: 'short',
               day: 'numeric',
               year: 'numeric'
-            }) : 'Recently',
+            }) : 'Gần đây',
             status: v.status ? v.status.charAt(0).toUpperCase() + v.status.slice(1) : 'Complete',
             rawStatus: v.status ? v.status.toLowerCase() : 'complete',
             hls_url: v.hls_url,
@@ -99,64 +119,43 @@ export function VideosView() {
             setPagination(res.pagination)
           }
         } else {
-          // If studio videos empty or query active, fallback to public videos endpoint with q search
-          fetchPublicFallback(currentPage, currentLimit, qTerm)
+          setStudioVideos([])
         }
       })
-      .catch(() => {
-        // Unauthenticated studio request fallback to public videos with q search
-        fetchPublicFallback(currentPage, currentLimit, qTerm)
+      .catch((err) => {
+        // Never fall back to the public feed here — that would render other
+        // creators' videos as if they belonged to this account. Surface a
+        // real error state instead.
+        console.error('Failed to fetch studio videos:', err)
+        setStudioVideos([])
+        setLoadError(true)
       })
       .finally(() => setLoading(false))
   }, [])
 
-  const fetchPublicFallback = (currentPage: number, currentLimit: number, qTerm: string) => {
-    videoApi
-      .getPublicVideos(currentPage, currentLimit, '', qTerm)
-      .then((pubRes) => {
-        if (pubRes && pubRes.data) {
-          const mapped = pubRes.data.map((v: BackendVideoResponse) => ({
-            id: v.id,
-            title: v.title,
-            description: v.description || 'Public video content.',
-            category: v.category || 'Film',
-            visibility: v.visibility || 'public',
-            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
-            time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric'
-            }) : 'Recently',
-            status: 'Complete',
-            rawStatus: 'complete',
-            hls_url: v.hls_url,
-            views: v.views || 0,
-            isReplay: v.title.startsWith('[Replay]') || v.visibility === 'private',
-          }))
-          setStudioVideos(mapped)
-          if (pubRes.pagination) {
-            setPagination(pubRes.pagination)
-          }
-        }
-      })
-      .catch((err) => console.error('Failed to fetch public fallback videos:', err))
-  }
-
   // Single effect to handle page, limit & search query changes
   useEffect(() => {
-    fetchVideos(page, limit, urlQuery)
-  }, [page, limit, urlQuery, fetchVideos])
+    fetchVideos(page, limit, debouncedQuery)
+  }, [page, limit, debouncedQuery, fetchVideos])
 
   // Real-time SSE event listener
   useEffect(() => {
     const eventSource = new EventSource(`${config.apiUrl}/events/videos`)
 
+    // The hub has no event replay — a message that fires while this
+    // connection is down (page not mounted yet, dev-server hot reload, a
+    // network blip) is lost for good. Refetch on every (re)connect so the
+    // list still catches up to the real DB state without needing a manual
+    // page reload.
+    eventSource.onopen = () => {
+      fetchVideos(page, limit, debouncedQuery)
+    }
+
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data)
         if (data.video_id) {
-          fetchVideos(page, limit, searchQuery)
+          fetchVideos(page, limit, debouncedQuery)
         }
       } catch (err) {
         console.error('Error parsing SSE event:', err)
@@ -166,7 +165,7 @@ export function VideosView() {
     return () => {
       eventSource.close()
     }
-  }, [page, limit, fetchVideos])
+  }, [page, limit, debouncedQuery, fetchVideos])
 
   const handleCopyLink = (video: any) => {
     const watchUrl = `${window.location.origin}/watch/${video.id}`
@@ -207,10 +206,10 @@ export function VideosView() {
         thumbnail_url: editThumbnail,
       })
       setEditingVideo(null)
-      fetchVideos(page, limit, urlQuery)
+      fetchVideos(page, limit, debouncedQuery)
     } catch (err) {
       console.error('Failed to update video:', err)
-      alert('Failed to update video details.')
+      alert('Cập nhật thông tin video thất bại.')
     } finally {
       setSaving(false)
     }
@@ -221,37 +220,50 @@ export function VideosView() {
     setSavingSubtitles(true)
     try {
       await videoApi.uploadSubtitles(editingVideo.id, editVttEn, editVttVi)
-      alert('Subtitles saved successfully.')
+      alert('Đã lưu phụ đề thành công.')
     } catch (err) {
       console.error('Failed to upload subtitles:', err)
-      alert('Failed to save subtitles — check the WebVTT format and try again.')
+      alert('Lưu phụ đề thất bại — vui lòng kiểm tra định dạng WebVTT và thử lại.')
     } finally {
       setSavingSubtitles(false)
     }
   }
 
   const handleDeleteVideo = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this video?')) return
+    if (!confirm('Bạn có chắc chắn muốn xóa video này không?')) return
     setDeletingId(id)
     try {
       await videoApi.deleteVideo(id)
-      fetchVideos(page, limit, urlQuery)
+      fetchVideos(page, limit, debouncedQuery)
     } catch (err) {
       console.error('Failed to delete video:', err)
-      alert('Failed to delete video.')
+      alert('Xóa video thất bại.')
     } finally {
       setDeletingId(null)
     }
   }
 
-  const filteredVideos = studioVideos.filter((v) => {
-    const matchesSearch = v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.category.toLowerCase().includes(searchQuery.toLowerCase())
+  const handleRetryVideo = async (id: string) => {
+    setRetryingId(id)
+    try {
+      await videoApi.retryTranscode(id)
+      toast.success('Đã gửi lại video để xử lý. Vui lòng đợi vài phút.')
+      fetchVideos(page, limit, debouncedQuery)
+    } catch (err) {
+      console.error('Failed to retry transcode:', err)
+      toast.error('Không thể thử lại. Vui lòng thử lại sau.')
+    } finally {
+      setRetryingId(null)
+    }
+  }
 
-    if (activeTab === 'published') return matchesSearch && (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay
-    if (activeTab === 'processing') return matchesSearch && (v.rawStatus === 'processing' || v.status === 'Processing')
-    if (activeTab === 'replays') return matchesSearch && v.isReplay
-    return matchesSearch
+  // studioVideos is already the server-side search result for debouncedQuery —
+  // this only splits that page by content-type tab.
+  const filteredVideos = studioVideos.filter((v) => {
+    if (activeTab === 'published') return (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay
+    if (activeTab === 'processing') return v.rawStatus === 'processing' || v.status === 'Processing'
+    if (activeTab === 'replays') return v.isReplay
+    return true
   })
 
   const publishedCount = studioVideos.filter((v) => (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay).length
@@ -267,11 +279,11 @@ export function VideosView() {
           <div className="eyebrow-badge">
             <Zap size={13} className="text-amber-400" /> Creator Studio Pro
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Video Library</h1>
-          <p className="text-sm text-gray-400">Manage, edit details, publish live replays, and delete video content.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Thư viện video</h1>
+          <p className="text-sm text-gray-400">Quản lý, chỉnh sửa thông tin, đăng bản phát lại và xóa nội dung video.</p>
         </div>
         <button className="coral-button upload-trigger-btn" onClick={() => router.push('/upload')}>
-          <Plus size={18} /> Upload Video
+          <Plus size={18} /> Tải video lên
         </button>
       </div>
 
@@ -282,7 +294,7 @@ export function VideosView() {
             <Film size={20} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Total Videos</span>
+            <span className="stat-label">Tổng số video</span>
             <strong className="stat-value">{pagination.total_items || studioVideos.length}</strong>
           </div>
         </div>
@@ -292,7 +304,7 @@ export function VideosView() {
             <CheckCircle2 size={20} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Published</span>
+            <span className="stat-label">Đã công khai</span>
             <strong className="stat-value text-emerald-400">{publishedCount}</strong>
           </div>
         </div>
@@ -302,7 +314,7 @@ export function VideosView() {
             <Video size={20} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Live Replays</span>
+            <span className="stat-label">Bản phát lại</span>
             <strong className="stat-value text-indigo-400">{replaysCount}</strong>
           </div>
         </div>
@@ -312,7 +324,7 @@ export function VideosView() {
             <Eye size={20} />
           </div>
           <div className="stat-info">
-            <span className="stat-label">Total Views</span>
+            <span className="stat-label">Tổng lượt xem</span>
             <strong className="stat-value">{totalViews.toLocaleString()}</strong>
           </div>
         </div>
@@ -326,25 +338,25 @@ export function VideosView() {
               className={activeTab === 'all' ? 'active' : ''}
               onClick={() => setActiveTab('all')}
             >
-              All Content <span className="badge-count">{pagination.total_items || studioVideos.length}</span>
+              Tất cả nội dung <span className="badge-count">{pagination.total_items || studioVideos.length}</span>
             </button>
             <button
               className={activeTab === 'published' ? 'active' : ''}
               onClick={() => setActiveTab('published')}
             >
-              Published <span className="badge-count bg-emerald-500/20 text-emerald-300">{publishedCount}</span>
+              Đã công khai <span className="badge-count bg-emerald-500/20 text-emerald-300">{publishedCount}</span>
             </button>
             <button
               className={activeTab === 'replays' ? 'active' : ''}
               onClick={() => setActiveTab('replays')}
             >
-              Live Replays <span className="badge-count bg-purple-500/20 text-purple-300">{replaysCount}</span>
+              Bản phát lại <span className="badge-count bg-purple-500/20 text-purple-300">{replaysCount}</span>
             </button>
             <button
               className={activeTab === 'processing' ? 'active' : ''}
               onClick={() => setActiveTab('processing')}
             >
-              Transcoding <span className="badge-count bg-amber-500/20 text-amber-300">{processingCount}</span>
+              Đang xử lý <span className="badge-count bg-amber-500/20 text-amber-300">{processingCount}</span>
             </button>
           </div>
 
@@ -353,7 +365,7 @@ export function VideosView() {
               <Search size={15} className="search-icon" />
               <input
                 type="text"
-                placeholder="Search videos by title or category..."
+                placeholder="Tìm video theo tiêu đề hoặc danh mục..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -363,14 +375,14 @@ export function VideosView() {
               <button
                 className={viewMode === 'list' ? 'active' : ''}
                 onClick={() => setViewMode('list')}
-                title="List View"
+                title="Xem dạng danh sách"
               >
                 <ListIcon size={16} />
               </button>
               <button
                 className={viewMode === 'grid' ? 'active' : ''}
                 onClick={() => setViewMode('grid')}
-                title="Grid View"
+                title="Xem dạng lưới"
               >
                 <Grid size={16} />
               </button>
@@ -382,17 +394,33 @@ export function VideosView() {
         {loading ? (
           <div className="empty-videos-state">
             <Loader2 size={36} className="animate-spin text-coral mb-3" />
-            <p className="text-gray-400">Loading videos from server...</p>
+            <p className="text-gray-400">Đang tải video từ máy chủ...</p>
+          </div>
+        ) : loadError ? (
+          <div className="empty-videos-state">
+            <div className="empty-icon-wrap">
+              <AlertCircle size={40} />
+            </div>
+            <h3>Không thể tải video của bạn</h3>
+            <p>Phiên đăng nhập có thể đã hết hạn. Vui lòng đăng nhập lại rồi thử lại.</p>
+            <div className="flex items-center gap-3 mt-4">
+              <button className="glass-button" onClick={() => fetchVideos(page, limit, debouncedQuery)}>
+                <RotateCcw size={16} /> Thử lại
+              </button>
+              <button className="coral-button" onClick={() => router.push('/login')}>
+                Đăng nhập lại
+              </button>
+            </div>
           </div>
         ) : filteredVideos.length === 0 ? (
           <div className="empty-videos-state">
             <div className="empty-icon-wrap">
               <Video size={40} />
             </div>
-            <h3>No videos found</h3>
-            <p>Try adjusting your search query or upload a new video to get started.</p>
+            <h3>Không tìm thấy video nào</h3>
+            <p>Hãy thử điều chỉnh từ khóa tìm kiếm hoặc tải lên một video mới để bắt đầu.</p>
             <button className="coral-button mt-4" onClick={() => router.push('/upload')}>
-              <Plus size={16} /> Upload Now
+              <Plus size={16} /> Tải lên ngay
             </button>
           </div>
         ) : viewMode === 'list' ? (
@@ -402,7 +430,13 @@ export function VideosView() {
               const isDeleting = deletingId === v.id
               return (
                 <div className={`job-row ${isProcessing ? 'is-transcoding' : ''}`} key={v.id}>
-                  <div className="job-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
+                  <div
+                    className="job-thumb"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push(`/watch/${v.id}`)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
+                  >
                     <img src={v.image} alt={v.title} />
                     <span className="duration-tag">{v.duration}</span>
                     <div className="thumb-hover-overlay">
@@ -412,11 +446,18 @@ export function VideosView() {
 
                   <div className="job-title">
                     <div className="title-row">
-                      <strong onClick={() => router.push(`/watch/${v.id}`)}>{v.title}</strong>
+                      <strong
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => router.push(`/watch/${v.id}`)}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
+                      >
+                        {v.title}
+                      </strong>
                       <span className="category-pill">{v.category}</span>
                     </div>
                     <small className="meta-text">
-                      Uploaded on {v.time} · HLS 1080p Multi-bitrate
+                      Đã tải lên ngày {v.time} · HLS 1080p đa bitrate
                     </small>
                     {v.rawStatus === 'failed' && (
                       <small className="meta-text text-rose-400">
@@ -429,12 +470,12 @@ export function VideosView() {
                     <StatusTag status={v.status || 'Complete'} />
                     {v.isReplay && (
                       <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-md text-[10px] font-bold">
-                        Replay Draft
+                        Bản nháp phát lại
                       </span>
                     )}
                     {isProcessing && (
                       <span className="live-transcode-badge">
-                        <span className="pulse-dot" /> Auto-syncing
+                        <span className="pulse-dot" /> Đang tự động đồng bộ
                       </span>
                     )}
                   </div>
@@ -444,20 +485,35 @@ export function VideosView() {
                   </span>
 
                   <div className="row-actions flex items-center gap-1.5">
+                    {v.rawStatus === 'failed' && (
+                      <button
+                        className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-orange-600 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                        onClick={() => handleRetryVideo(v.id)}
+                        disabled={retryingId === v.id}
+                        title="Thử xử lý lại video"
+                      >
+                        {retryingId === v.id ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <RotateCcw size={13} />
+                        )}
+                        Thử lại
+                      </button>
+                    )}
                     {v.isReplay && (
                       <button
                         className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0"
                         onClick={() => handlePublishReplay(v)}
-                        title="Publish Replay to VOD"
+                        title="Đăng bản phát lại lên VOD"
                       >
-                        Publish VOD 🚀
+                        Đăng VOD 🚀
                       </button>
                     )}
 
                     <button
                       className="icon-action-btn"
                       onClick={() => handleOpenEdit(v)}
-                      title="Edit Video Details"
+                      title="Sửa thông tin video"
                     >
                       <Pencil size={15} className="text-amber-400" />
                     </button>
@@ -466,7 +522,7 @@ export function VideosView() {
                       className="icon-action-btn"
                       onClick={() => handleDeleteVideo(v.id)}
                       disabled={isDeleting}
-                      title="Delete Video"
+                      title="Xóa video"
                     >
                       {isDeleting ? (
                         <Loader2 size={15} className="animate-spin text-rose-500" />
@@ -478,7 +534,7 @@ export function VideosView() {
                     <button
                       className="icon-action-btn"
                       onClick={() => handleCopyLink(v)}
-                      title="Copy Share Link"
+                      title="Sao chép link chia sẻ"
                     >
                       {copiedId === v.id ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
                     </button>
@@ -486,7 +542,7 @@ export function VideosView() {
                     <button
                       className="icon-action-btn"
                       onClick={() => router.push(`/watch/${v.id}`)}
-                      title="Watch Video"
+                      title="Xem video"
                     >
                       <ExternalLink size={16} />
                     </button>
@@ -501,7 +557,13 @@ export function VideosView() {
               const isDeleting = deletingId === v.id
               return (
                 <div className="video-card-grid" key={v.id}>
-                  <div className="grid-thumb" onClick={() => router.push(`/watch/${v.id}`)}>
+                  <div
+                    className="grid-thumb"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push(`/watch/${v.id}`)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
+                  >
                     <img src={v.image} alt={v.title} />
                     <span className="duration-tag">{v.duration}</span>
                     <div className="grid-hover-overlay">
@@ -513,7 +575,15 @@ export function VideosView() {
                       <span className="category-pill">{v.category}</span>
                       <StatusTag status={v.status || 'Complete'} />
                     </div>
-                    <strong className="grid-title" onClick={() => router.push(`/watch/${v.id}`)}>{v.title}</strong>
+                    <strong
+                      className="grid-title"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => router.push(`/watch/${v.id}`)}
+                      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
+                    >
+                      {v.title}
+                    </strong>
                     <p className="grid-desc">{v.description}</p>
                     <div className="grid-card-foot flex items-center justify-between mt-3 pt-2 border-t border-white/5">
                       <span className="flex items-center gap-1"><Eye size={12} /> {v.views}</span>
@@ -521,7 +591,7 @@ export function VideosView() {
                         <button
                           className="p-1 hover:bg-white/10 rounded text-amber-400"
                           onClick={() => handleOpenEdit(v)}
-                          title="Edit Details"
+                          title="Sửa thông tin"
                         >
                           <Pencil size={14} />
                         </button>
@@ -529,7 +599,7 @@ export function VideosView() {
                           className="p-1 hover:bg-white/10 rounded text-rose-400"
                           onClick={() => handleDeleteVideo(v.id)}
                           disabled={isDeleting}
-                          title="Delete Video"
+                          title="Xóa video"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -545,7 +615,7 @@ export function VideosView() {
         {/* Pagination Footer Controls */}
         <div className="pagination-footer">
           <div className="pagination-limit-selector">
-            <span>Videos per page:</span>
+            <span>Số video mỗi trang:</span>
             <select
               value={limit}
               onChange={(e) => {
@@ -554,14 +624,14 @@ export function VideosView() {
               }}
             >
               <option value={5}>5</option>
-              <option value={10}>10 (Default)</option>
+              <option value={10}>10 (Mặc định)</option>
               <option value={20}>20</option>
               <option value={50}>50</option>
             </select>
           </div>
 
           <div className="pagination-info">
-            Showing Page <strong>{pagination.current_page || page}</strong> of <strong>{pagination.total_pages || 1}</strong> ({pagination.total_items || 0} total videos)
+            Đang xem trang <strong>{pagination.current_page || page}</strong> / <strong>{pagination.total_pages || 1}</strong> ({pagination.total_items || 0} video)
           </div>
 
           <div className="pagination-buttons">
@@ -570,7 +640,7 @@ export function VideosView() {
               disabled={page <= 1}
               onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
             >
-              <ChevronLeft size={16} /> Previous
+              <ChevronLeft size={16} /> Trước
             </button>
             <span className="page-number-indicator">
               {page} / {pagination.total_pages || 1}
@@ -580,7 +650,7 @@ export function VideosView() {
               disabled={page >= (pagination.total_pages || 1)}
               onClick={() => setPage((prev) => prev + 1)}
             >
-              Next <ChevronRight size={16} />
+              Sau <ChevronRight size={16} />
             </button>
           </div>
         </div>
@@ -592,7 +662,7 @@ export function VideosView() {
           <div className="bg-[#18181b] border border-white/10 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 text-white">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="text-lg font-bold flex items-center gap-2">
-                <Pencil size={18} className="text-amber-400" /> Edit Video Details
+                <Pencil size={18} className="text-amber-400" /> Sửa thông tin video
               </h3>
               <button
                 onClick={() => setEditingVideo(null)}
@@ -604,7 +674,7 @@ export function VideosView() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1">Title</label>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Tiêu đề</label>
                 <input
                   type="text"
                   className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
@@ -614,7 +684,7 @@ export function VideosView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1">Description</label>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Mô tả</label>
                 <textarea
                   rows={3}
                   className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
@@ -625,37 +695,37 @@ export function VideosView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1">Category</label>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1">Danh mục</label>
                   <select
                     className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
                   >
-                    <option value="Gaming">Gaming</option>
-                    <option value="Music">Music</option>
-                    <option value="Science">Science</option>
-                    <option value="Travel">Travel</option>
-                    <option value="Film">Film</option>
-                    <option value="Lifestyle">Lifestyle</option>
+                    <option value="Gaming">Trò chơi</option>
+                    <option value="Music">Âm nhạc</option>
+                    <option value="Science">Khoa học</option>
+                    <option value="Travel">Du lịch</option>
+                    <option value="Film">Phim</option>
+                    <option value="Lifestyle">Phong cách sống</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1">Visibility</label>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1">Quyền riêng tư</label>
                   <select
                     className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
                     value={editVisibility}
                     onChange={(e) => setEditVisibility(e.target.value)}
                   >
-                    <option value="public">Public</option>
-                    <option value="private">Private</option>
-                    <option value="unlisted">Unlisted</option>
+                    <option value="public">Công khai</option>
+                    <option value="private">Riêng tư</option>
+                    <option value="unlisted">Không công khai</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1">Thumbnail URL</label>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">URL ảnh bìa</label>
                 <input
                   type="text"
                   className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
@@ -666,7 +736,7 @@ export function VideosView() {
 
               <div className="border-t border-white/10 pt-3 space-y-2">
                 <label className="block text-xs font-semibold text-gray-400">
-                  Bilingual Subtitles (WebVTT) — paste English (required) and Vietnamese (optional, same cue count/order)
+                  Phụ đề song ngữ (WebVTT) — dán phụ đề tiếng Anh (bắt buộc) và tiếng Việt (tùy chọn, cùng số lượng/thứ tự dòng)
                 </label>
                 <textarea
                   rows={4}
@@ -688,7 +758,7 @@ export function VideosView() {
                   className="glass-button px-4 py-2 text-xs font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {savingSubtitles && <Loader2 size={13} className="animate-spin" />}
-                  Save Subtitles
+                  Lưu phụ đề
                 </button>
               </div>
             </div>
@@ -698,7 +768,7 @@ export function VideosView() {
                 onClick={() => setEditingVideo(null)}
                 className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white rounded-xl hover:bg-white/5"
               >
-                Cancel
+                Hủy
               </button>
               <button
                 onClick={handleSaveEdit}
@@ -706,7 +776,7 @@ export function VideosView() {
                 className="coral-button px-5 py-2 text-sm flex items-center gap-2"
               >
                 {saving && <Loader2 size={14} className="animate-spin" />}
-                Save Changes
+                Lưu thay đổi
               </button>
             </div>
           </div>

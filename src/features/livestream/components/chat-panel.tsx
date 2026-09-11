@@ -36,7 +36,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
         if (data && data.text) {
           setMessages((prev) => [
             ...prev,
-            { text: data.text, user: data.user?.name || 'Guest', avatar: data.user?.avatar || 'U' },
+            { text: data.text, user: data.user?.name || 'Khách', avatar: data.user?.avatar || 'U' },
           ])
         }
       } catch (err) {
@@ -54,12 +54,14 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
   }, [streamId])
 
   const handleSendHeart = () => {
-    setHeartCount((prev) => prev + 1)
     setHearting(true)
     setTimeout(() => setHearting(false), 500)
 
-    // Broadcast heart reaction to stream chat room
-    livestreamApi.sendChatMessage(streamId, 'Guest', '❤️ sent a heart!', '❤️').catch(() => {})
+    // Sends a real heart to the backend and reflects its authoritative total.
+    livestreamApi
+      .heartStream(streamId)
+      .then((res) => setHeartCount(res.total_hearts))
+      .catch((err) => console.error('[ChatPanel] Failed to send heart:', err))
   }
 
   const handleSubmitMessage = async (e: React.FormEvent) => {
@@ -90,13 +92,13 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
             </span>
-            Live Chat Room
+            Phòng chat trực tiếp
           </strong>
           <small className="text-gray-400 text-xs font-medium block mt-0.5">
-            {viewersCount.toLocaleString()} viewers connected
+            {viewersCount.toLocaleString()} người xem đang kết nối
           </small>
         </div>
-        <button aria-label="More options" className="text-gray-400 hover:text-white p-1">
+        <button aria-label="Tùy chọn khác" className="text-gray-400 hover:text-white p-1">
           <MoreHorizontal size={18} />
         </button>
       </div>
@@ -130,10 +132,10 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
             className="flex-1 bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-coral transition-colors"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Say something in live chat..."
+            placeholder="Nhập tin nhắn trong chat trực tiếp..."
           />
           <button
-            aria-label="Send message"
+            aria-label="Gửi tin nhắn"
             type="submit"
             className="bg-coral text-white p-2 rounded-xl hover:brightness-110 transition-all shrink-0"
           >
@@ -145,7 +147,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
             className={`p-2 rounded-xl border border-rose-500/30 text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-all shrink-0 ${
               hearting ? 'scale-125' : ''
             }`}
-            title="Send Heart"
+            title="Gửi lượt tim"
           >
             <Heart size={15} fill="currentColor" />
           </button>

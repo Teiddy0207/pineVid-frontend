@@ -39,6 +39,13 @@ export const authApi = {
   login: async (data: { email: string; password: string }) => {
     cachedProfile = null
     profilePromise = null
+    // Clear out whatever profile (and avatar) a previous account left behind
+    // in this browser — otherwise getProfile()'s "instant load from
+    // localStorage" step below can leak a stranger's cached profile into a
+    // brand-new session for a split second, or worse (see getProfile).
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('user_profile')
+    }
     const res = await apiFetch<AuthToken>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -72,9 +79,11 @@ export const authApi = {
 
     profilePromise = apiFetch<UserProfile>('/user/profile')
       .then((profile) => {
-        if (!profile.avatar && cachedProfile?.avatar) {
-          profile.avatar = cachedProfile.avatar
-        }
+        // The server response is always the source of truth — it must never
+        // be patched with fields from the localStorage-seeded cachedProfile
+        // above, which could belong to a different account entirely (a
+        // previous session on this browser) if user_profile wasn't cleared
+        // on login/logout.
         cachedProfile = profile
         if (typeof window !== 'undefined') {
           localStorage.setItem('user_profile', JSON.stringify(profile))
@@ -116,12 +125,22 @@ export const authApi = {
     return updated
   },
 
+  setPreferences: (categories: string[]) =>
+    apiFetch<{ success: boolean }>('/user/preferences', {
+      method: 'PUT',
+      body: JSON.stringify({ categories }),
+    }),
+
+  getPreferences: () =>
+    apiFetch<{ categories: string[] }>('/user/preferences'),
+
   logout: () => {
     cachedProfile = null
     profilePromise = null
     removeCookieToken()
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token')
+      localStorage.removeItem('user_profile')
     }
   },
 }

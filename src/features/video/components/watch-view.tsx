@@ -6,14 +6,14 @@ import {
   ChevronLeft,
   Bookmark,
   Eye,
-  CheckCircle2,
   Sparkles,
   ListVideo,
   ThumbsUp,
   Share2,
   ShieldCheck,
-  Zap,
-  Play
+  Play,
+  Maximize2,
+  Minimize2
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
@@ -21,6 +21,8 @@ import { apiFetch, getAuthToken } from '@/src/lib/api/client'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
 import { CommentsSection } from './comments-section'
+import { useToast } from '@/src/components/common/toast-provider'
+import { formatViews, formatRelativeTime } from '@/src/lib/utils/format'
 
 import { InteractiveSubtitles } from '@/src/components/video/interactive-subtitles'
 
@@ -30,16 +32,21 @@ interface WatchViewProps {
 
 export function WatchView({ id }: WatchViewProps) {
   const router = useRouter()
+  const toast = useToast()
   const [videoData, setVideoData] = useState<any>(null)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [recommendations, setRecommendations] = useState<any[]>([])
   const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState(1)
+  const [likeCount, setLikeCount] = useState(0)
   const [saved, setSaved] = useState(false)
+  const [saveBusy, setSaveBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [isFollowing, setIsFollowing] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
   const [currentTimeSec, setCurrentTimeSec] = useState(0)
+  const [descExpanded, setDescExpanded] = useState(false)
+  const [theaterMode, setTheaterMode] = useState(false)
+  const [autoplayNext, setAutoplayNext] = useState(true)
 
   useEffect(() => {
     // Fetch logged-in user profile to check ownership
@@ -53,6 +60,9 @@ export function WatchView({ id }: WatchViewProps) {
         .then((res) => {
           if (res) {
             setVideoData(res)
+            setLiked(!!res.is_liked)
+            setLikeCount(res.likes_count || 0)
+            setSaved(!!res.is_saved)
           }
         })
         .catch((err) => {
@@ -92,7 +102,7 @@ export function WatchView({ id }: WatchViewProps) {
   const item = videoData || {
     id,
     title: `Video #${id?.slice(0, 8) || ''}`,
-    category: 'Education',
+    category: 'Giáo dục',
     views: 0,
     live: false,
   }
@@ -121,12 +131,16 @@ export function WatchView({ id }: WatchViewProps) {
       currentUser.email === creatorName)
 
   const creatorDisplayName = String(creatorName || 'Creator')
+  const [subscribersCount, setSubscribersCount] = useState<number | null>(null)
 
   useEffect(() => {
     if (!creatorId) return
     videoApi
       .getChannelDetails(creatorId)
-      .then((res) => setIsFollowing(!!res?.is_following))
+      .then((res) => {
+        setIsFollowing(!!res?.is_following)
+        setSubscribersCount(typeof res?.subscribers_count === 'number' ? res.subscribers_count : null)
+      })
       .catch(() => {})
   }, [creatorId])
 
@@ -136,7 +150,10 @@ export function WatchView({ id }: WatchViewProps) {
     followApi
       .toggleFollow(creatorId)
       .then((res) => setIsFollowing(res.following))
-      .catch((err) => console.error('Failed to toggle follow:', err))
+      .catch((err) => {
+        console.error('Failed to toggle follow:', err)
+        toast.error('Không thể theo dõi kênh này. Vui lòng thử lại.')
+      })
       .finally(() => setFollowBusy(false))
   }
 
@@ -158,8 +175,41 @@ export function WatchView({ id }: WatchViewProps) {
         console.error('Failed to toggle like:', err)
         if (err.message && err.message.includes('401')) {
           router.push(`/login?next=/watch/${id}`)
+        } else {
+          toast.error('Không thể thích video này. Vui lòng thử lại.')
         }
       })
+  }
+
+  const handleSaveToggle = () => {
+    if (!id || saveBusy) return
+    if (!getAuthToken()) {
+      router.push(`/login?next=/watch/${id}`)
+      return
+    }
+    setSaveBusy(true)
+    videoApi
+      .toggleSave(id)
+      .then((res) => {
+        if (res) {
+          setSaved(res.saved)
+          toast.success(res.saved ? 'Đã lưu video' : 'Đã bỏ lưu video')
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to toggle save:', err)
+        if (err.message && err.message.includes('401')) {
+          router.push(`/login?next=/watch/${id}`)
+        } else {
+          toast.error('Không thể lưu video này. Vui lòng thử lại.')
+        }
+      })
+      .finally(() => setSaveBusy(false))
+  }
+
+  const handlePlaybackEnded = () => {
+    if (!autoplayNext || recommendations.length === 0) return
+    router.push(`/watch/${recommendations[0].id}`)
   }
 
   const handleShare = () => {
@@ -178,21 +228,18 @@ export function WatchView({ id }: WatchViewProps) {
           className="back-link flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors"
           onClick={() => router.push('/videos')}
         >
-          <ChevronLeft size={16} /> Back to Studio Library
+          <ChevronLeft size={16} /> Quay lại Thư viện Studio
         </button>
 
         <div className="flex items-center gap-2">
           <span className="flix-tag bg-coral/15 text-coral border border-coral/30 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5">
-            <Sparkles size={13} /> Full HD 1080p
-          </span>
-          <span className="flix-tag bg-purple-500/15 text-purple-300 border border-purple-500/30 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5">
-            <Zap size={13} /> VOD Cinema
+            <Sparkles size={13} /> {item.category || 'Video'}
           </span>
         </div>
       </div>
 
       {/* Main Grid: Cinema Player + Up Next Sidebar */}
-      <div className="watch-grid">
+      <div className={`watch-grid ${theaterMode ? 'theater-mode' : ''}`}>
         <div className="watch-main-col">
           {/* Cinema Ambient Player Container */}
           <div className="cinema-player-wrapper overflow-hidden rounded-3xl border border-white/10 shadow-2xl relative">
@@ -205,7 +252,17 @@ export function WatchView({ id }: WatchViewProps) {
               hlsUrl={item.hls_url || item.hlsUrl}
               isLive={false}
               onTimeUpdate={setCurrentTimeSec}
+              onEnded={handlePlaybackEnded}
             />
+            <button
+              type="button"
+              className="theater-mode-toggle"
+              onClick={() => setTheaterMode((v) => !v)}
+              title={theaterMode ? 'Thoát chế độ rạp chiếu' : 'Chế độ rạp chiếu'}
+              aria-label={theaterMode ? 'Thoát chế độ rạp chiếu' : 'Chế độ rạp chiếu'}
+            >
+              {theaterMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
             {/* Multilingual Subtitles Overlay */}
             <InteractiveSubtitles
               category={item.category || 'Education'}
@@ -221,13 +278,13 @@ export function WatchView({ id }: WatchViewProps) {
               <div className="flex items-center gap-2 mb-2">
                 <span className="category-pill">{item.category || 'Film'}</span>
                 <span className="status-pill text-emerald-400 flex items-center gap-1 text-xs font-semibold">
-                  <ShieldCheck size={14} /> High Quality VOD
+                  <ShieldCheck size={14} /> VOD Chất lượng cao
                 </span>
               </div>
               <h1 className="cinema-title">{item.title}</h1>
               <p className="cinema-stats">
                 <Eye size={14} className="inline mr-1 text-gray-400" />
-                {(item.views || 0).toLocaleString()} views · Published {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Recently'}
+                {formatViews(item.views)} lượt xem · đăng {formatRelativeTime(item.created_at)}
               </p>
             </div>
 
@@ -238,20 +295,21 @@ export function WatchView({ id }: WatchViewProps) {
                 onClick={handleLikeToggle}
               >
                 <ThumbsUp size={16} fill={liked ? 'currentColor' : 'none'} />
-                <span>{likeCount} Likes</span>
+                <span>{likeCount} Thích</span>
               </button>
 
               <button
                 className={`action-pill ${saved ? 'active-save' : ''}`}
-                onClick={() => setSaved(!saved)}
+                onClick={handleSaveToggle}
+                disabled={saveBusy}
               >
                 <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-                <span>{saved ? 'Saved' : 'Save'}</span>
+                <span>{saved ? 'Đã lưu' : 'Lưu'}</span>
               </button>
 
               <button className="action-pill" onClick={handleShare}>
                 <Share2 size={16} />
-                <span>{copied ? 'Link Copied!' : 'Share'}</span>
+                <span>{copied ? 'Đã sao chép liên kết!' : 'Chia sẻ'}</span>
               </button>
             </div>
           </div>
@@ -281,10 +339,13 @@ export function WatchView({ id }: WatchViewProps) {
                   <strong className="text-white text-base group-hover:text-coral transition-colors">
                     {creatorDisplayName}
                   </strong>
-                  <CheckCircle2 size={15} className="text-cyan-400 fill-cyan-400/20" />
                 </div>
                 <small className="text-gray-400 text-xs">
-                  {isOwner ? 'Your Official Channel' : 'Verified Creator · Click to view Channel'}
+                  {isOwner
+                    ? 'Kênh chính thức của bạn'
+                    : subscribersCount !== null
+                    ? `${formatViews(subscribersCount)} người đăng ký`
+                    : 'Nhấn để xem kênh'}
                 </small>
               </div>
             </div>
@@ -297,7 +358,7 @@ export function WatchView({ id }: WatchViewProps) {
                   router.push('/dashboard')
                 }}
               >
-                Studio Manager (Your Video)
+                Quản lý Studio (Video của bạn)
               </button>
             ) : (
               <button
@@ -308,21 +369,31 @@ export function WatchView({ id }: WatchViewProps) {
                   handleFollowToggle()
                 }}
               >
-                {isFollowing ? 'Following' : 'Subscribe Channel'}
+                {isFollowing ? 'Đang theo dõi' : 'Đăng ký kênh'}
               </button>
             )}
           </div>
 
           {/* Video Description Box */}
           <div className="cinema-description-box">
-            <h3>Description</h3>
-            <p>{item.description || 'A short video uploaded to PipeVid Creator Studio.'}</p>
-            <div className="flex items-center gap-2 mt-3 flex-wrap">
-              <span className="desc-tag">#PipeVid</span>
-              <span className="desc-tag">#Cinema</span>
-              <span className="desc-tag">#VOD</span>
-              <span className="desc-tag">#HD</span>
-            </div>
+            <h3>Mô tả</h3>
+            <p className={descExpanded ? '' : 'line-clamp-3'}>
+              {item.description || 'Chưa có mô tả.'}
+            </p>
+            {(item.description || '').length > 180 && (
+              <button
+                type="button"
+                className="text-xs font-semibold text-coral hover:text-coral/80 mt-1.5"
+                onClick={() => setDescExpanded((v) => !v)}
+              >
+                {descExpanded ? 'Thu gọn' : 'Xem thêm'}
+              </button>
+            )}
+            {item.category && (
+              <div className="flex items-center gap-2 mt-3 flex-wrap">
+                <span className="desc-tag">#{item.category}</span>
+              </div>
+            )}
           </div>
 
           {/* Realtime Comments Section Component */}
@@ -333,8 +404,16 @@ export function WatchView({ id }: WatchViewProps) {
         <aside className="watch-sidebar">
           <div className="sidebar-tab-switcher">
             <button className="active">
-              <ListVideo size={15} /> Up Next Queue
+              <ListVideo size={15} /> Danh sách phát tiếp theo
             </button>
+            <label className="autoplay-toggle">
+              <input
+                type="checkbox"
+                checked={autoplayNext}
+                onChange={(e) => setAutoplayNext(e.target.checked)}
+              />
+              Tự động phát
+            </label>
           </div>
 
           <div className="upnext-video-list">
@@ -354,7 +433,7 @@ export function WatchView({ id }: WatchViewProps) {
                   </div>
                   <div className="upnext-info">
                     <strong>{v.title}</strong>
-                    <small>{v.category || 'Film'} · {v.views || 0} views</small>
+                    <small>{v.category || 'Film'} · {formatViews(v.views)} lượt xem</small>
                   </div>
                 </div>
               ))

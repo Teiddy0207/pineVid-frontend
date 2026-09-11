@@ -34,14 +34,15 @@ export function AuthView() {
         localStorage.setItem('userEmail', email)
       }
 
-      if (role === 'streamer' || signup) {
-        router.push('/dashboard')
+      const dest = role === 'streamer' ? '/dashboard' : '/'
+      if (signup) {
+        router.push(`/onboarding/categories?next=${encodeURIComponent(dest)}`)
       } else {
-        router.push('/')
+        router.push(dest)
       }
     } catch (err: any) {
       console.error('Auth error:', err)
-      setError(err.message || 'Authentication failed. Please check your credentials.')
+      setError(err.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin đăng nhập của bạn.')
     } finally {
       setLoading(false)
     }
@@ -67,7 +68,7 @@ export function AuthView() {
               <span className="live-status-dot">
                 <span className="live-status-ping" />
               </span>
-              <span>12.4k live viewers</span>
+              <span>12,4k người xem trực tiếp</span>
             </div>
           </div>
 
@@ -76,14 +77,14 @@ export function AuthView() {
               <span className="live-status-dot">
                 <span className="live-status-ping" />
               </span>
-              A place for curiosity
+              Một nơi cho sự tò mò
             </span>
             <h1 className="auth-stagger-3">
-              Make space
+              Tạo không gian
               <br />
-              <em className="glow-coral">for more.</em>
+              <em className="glow-coral">cho nhiều điều hơn.</em>
             </h1>
-            <p className="auth-stagger-4">Watch what moves you. Share what you know.</p>
+            <p className="auth-stagger-4">Xem những gì làm bạn rung động. Chia sẻ những gì bạn biết.</p>
           </div>
         </div>
 
@@ -94,16 +95,16 @@ export function AuthView() {
               <span className="live-status-dot">
                 <span className="live-status-ping" />
               </span>
-              LIVE
+              TRỰC TIẾP
             </span>
           </div>
 
-          <h2 className="auth-stagger-2">{signup ? 'Create your account' : 'Welcome back'}</h2>
-          <p className="auth-stagger-3">{signup ? 'Start watching or sharing your world.' : 'Continue where you left off.'}</p>
+          <h2 className="auth-stagger-2">{signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại'}</h2>
+          <p className="auth-stagger-3">{signup ? 'Bắt đầu xem hoặc chia sẻ thế giới của bạn.' : 'Tiếp tục từ nơi bạn đã dừng lại.'}</p>
 
           {/* Social buttons with hover lift */}
           <div className="social-buttons auth-stagger-4">
-            <button type="button" className="social-btn" onClick={() => alert('Demo: Google login')}>
+            <button type="button" className="social-btn" onClick={() => alert('Demo: Đăng nhập Google')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -112,7 +113,7 @@ export function AuthView() {
               </svg>
               <span>Google</span>
             </button>
-            <button type="button" className="social-btn" onClick={() => alert('Demo: Facebook login')}>
+            <button type="button" className="social-btn" onClick={() => alert('Demo: Đăng nhập Facebook')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2">
                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
               </svg>
@@ -121,7 +122,7 @@ export function AuthView() {
           </div>
 
           <div className="auth-divider auth-stagger-4">
-            <span>or continue with email</span>
+            <span>hoặc tiếp tục với email</span>
           </div>
 
           {error && (
@@ -133,7 +134,7 @@ export function AuthView() {
           <form onSubmit={handleSubmit} className="auth-stagger-5" style={{ opacity: loading ? 0.7 : 1, pointerEvents: loading ? 'none' : 'auto', transition: 'opacity 0.2s' }}>
             {signup && (
               <label>
-                Username
+                Tên người dùng
                 <input
                   type="text"
                   placeholder="streamer_pro"
@@ -145,7 +146,7 @@ export function AuthView() {
               </label>
             )}
             <label>
-              Email address
+              Địa chỉ email
               <input
                 type="email"
                 placeholder="you@example.com"
@@ -156,7 +157,7 @@ export function AuthView() {
               />
             </label>
             <label>
-              Password
+              Mật khẩu
               <input
                 type="password"
                 placeholder="••••••••"
@@ -168,14 +169,14 @@ export function AuthView() {
             </label>
             {signup && (
               <div className="role-select">
-                <span>I want to...</span>
+                <span>Tôi muốn...</span>
                 <button
                   type="button"
                   className={role === 'viewer' ? 'selected' : ''}
                   onClick={() => setRole('viewer')}
                   disabled={loading}
                 >
-                  <Eye size={16} /> Watch streams
+                  <Eye size={16} /> Xem stream
                 </button>
                 <button
                   type="button"
@@ -183,31 +184,31 @@ export function AuthView() {
                   onClick={() => setRole('streamer')}
                   disabled={loading}
                 >
-                  <Video size={16} /> Become a streamer
+                  <Video size={16} /> Trở thành streamer
                 </button>
               </div>
             )}
             <button className="coral-button auth-submit" type="submit" disabled={loading}>
               {loading ? (
                 <>
-                  <Loader2 size={18} className="animate-spin" style={{ animation: 'spin 1s linear infinite' }} /> Processing...
+                  <Loader2 size={18} className="animate-spin" style={{ animation: 'spin 1s linear infinite' }} /> Đang xử lý...
                 </>
               ) : signup ? (
                 <>
-                  Create account <ChevronRight size={16} />
+                  Đăng ký <ChevronRight size={16} />
                 </>
               ) : (
                 <>
-                  Sign in <ChevronRight size={16} />
+                  Đăng nhập <ChevronRight size={16} />
                 </>
               )}
             </button>
           </form>
 
           <div className="auth-switch auth-stagger-6">
-            {signup ? 'Already have an account?' : 'New to PipeVid?'}
+            {signup ? 'Đã có tài khoản?' : 'Mới đến với PipeVid?'}
             <button onClick={() => { setSignup(!signup); setError('') }} disabled={loading}>
-              {signup ? 'Sign in' : 'Create an account'}
+              {signup ? 'Đăng nhập' : 'Đăng ký'}
             </button>
           </div>
         </div>

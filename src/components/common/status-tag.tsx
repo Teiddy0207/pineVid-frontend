@@ -8,7 +8,7 @@ export function StatusTag({ status }: { status: string }) {
     return (
       <span className="status-badge badge-complete">
         <CheckCircle2 size={13} className="badge-icon" />
-        <span>Published</span>
+        <span>Đã đăng</span>
       </span>
     )
   }
@@ -17,7 +17,7 @@ export function StatusTag({ status }: { status: string }) {
     return (
       <span className="status-badge badge-processing">
         <Loader2 size={13} className="badge-icon animate-spin" />
-        <span>Transcoding</span>
+        <span>Đang chuyển mã</span>
         <span className="badge-pulse-dot" />
       </span>
     )
@@ -30,7 +30,7 @@ export function StatusTag({ status }: { status: string }) {
         title="Video xử lý thất bại sau 3 lần thử lại. Vui lòng tải lên lại file khác hoặc liên hệ quản trị viên nếu vấn đề tiếp diễn."
       >
         <AlertCircle size={13} className="badge-icon" />
-        <span>Failed</span>
+        <span>Thất bại</span>
       </span>
     )
   }
@@ -38,7 +38,7 @@ export function StatusTag({ status }: { status: string }) {
   return (
     <span className="status-badge badge-pending">
       <Clock size={13} className="badge-icon" />
-      <span>Pending</span>
+      <span>Đang chờ</span>
     </span>
   )
 }

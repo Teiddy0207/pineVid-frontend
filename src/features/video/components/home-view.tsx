@@ -1,75 +1,100 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Play, Users, Radio, Film, Search, X } from 'lucide-react'
 import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
-import { videoApi } from '@/src/lib/api/video'
+import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { VideoItem } from '@/src/types'
+import { formatViews, formatRelativeTime } from '@/src/lib/utils/format'
+
+const CATEGORIES = ['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle']
+const FEED_PAGE_SIZE = 12
+
+function toVideoItem(v: BackendVideoResponse): VideoItem {
+  return {
+    id: v.id,
+    title: v.title,
+    creator: v.creator?.name || 'Người tạo',
+    avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
+    avatarUrl: v.creator?.avatar || '',
+    image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
+    views: formatViews(v.views),
+    time: formatRelativeTime(v.created_at),
+    duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
+    category: v.category || 'Film',
+  }
+}
+
+function SkeletonGrid({ count = 8, className = 'video-grid' }: { count?: number; className?: string }) {
+  return (
+    <div className={className}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div className="skeleton-card" key={i}>
+          <div className="skeleton-thumb" />
+          <div className="skeleton-line" />
+          <div className="skeleton-line short" />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export function HomeView() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const searchQuery = searchParams ? searchParams.get('q') || '' : ''
+  const activeCategory = searchParams ? searchParams.get('category') || '' : ''
 
   const [videoItems, setVideoItems] = useState<VideoItem[]>([])
   const [liveStreamItems, setLiveStreamItems] = useState<VideoItem[]>([])
   const [searchResults, setSearchResults] = useState<VideoItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [feedPage, setFeedPage] = useState(1)
+  const [hasMore, setHasMore] = useState(true)
+
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setLoading(true)
+    setFeedPage(1)
+    setHasMore(true)
 
     // If query string q is present, perform search
     if (searchQuery.trim()) {
       videoApi
         .getPublicVideos(1, 24, '', searchQuery.trim())
         .then((res) => {
-          if (res && res.data) {
-            const mapped: VideoItem[] = res.data.map((v) => ({
-              id: v.id,
-              title: v.title,
-              creator: v.creator?.name || 'Creator',
-              avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
-              avatarUrl: v.creator?.avatar || '',
-              image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-              views: `${v.views || 0}`,
-              time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
-              duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
-              category: v.category || 'Film',
-            }))
-            setSearchResults(mapped)
-          }
+          if (res && res.data) setSearchResults(res.data.map(toVideoItem))
         })
         .catch((err) => console.error('Failed to search videos:', err))
         .finally(() => setLoading(false))
       return
     }
 
-    // Otherwise fetch regular personalized feed & live streams
-    const fetchVideos = videoApi
-      .getPersonalizedFeed(1, 12)
-      .then((res) => {
+    // Otherwise fetch the feed (personalized, or category-filtered) & live streams
+    const feedFetch = activeCategory
+      ? videoApi.getPublicVideos(1, FEED_PAGE_SIZE, activeCategory)
+      : videoApi.getPersonalizedFeed(1, FEED_PAGE_SIZE)
+
+    const fetchVideos = feedFetch
+      .then((res: any) => {
         if (res.data && res.data.length > 0) {
-          const mapped: VideoItem[] = res.data.map(({ video: v }) => ({
-            id: v.id,
-            title: v.title,
-            creator: v.creator?.name || 'Creator',
-            avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'CR',
-            avatarUrl: v.creator?.avatar || '',
-            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
-            views: `${v.views || 0}`,
-            time: v.created_at ? new Date(v.created_at).toLocaleDateString() : 'Just now',
-            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
-            category: v.category || 'Film',
-          }))
-          setVideoItems(mapped)
+          const rawVideos: BackendVideoResponse[] = activeCategory
+            ? res.data
+            : res.data.map((r: any) => r.video)
+          setVideoItems(rawVideos.map(toVideoItem))
+          setHasMore(res.pagination ? res.pagination.total_pages > 1 : rawVideos.length >= FEED_PAGE_SIZE)
+        } else {
+          setVideoItems([])
+          setHasMore(false)
         }
       })
-      .catch((err) => console.error('Failed to load personalized feed:', err))
+      .catch((err) => console.error('Failed to load feed:', err))
 
     // Fetch Live Streams from Backend DB
     const fetchStreams = livestreamApi
@@ -78,26 +103,67 @@ export function HomeView() {
         if (res.data && res.data.length > 0) {
           const mapped: VideoItem[] = res.data.map((item) => ({
             id: item.id,
-            title: item.title || 'Live Stream',
-            creator: item.streamer?.name || 'Streamer Pro',
+            title: item.title || 'Buổi phát trực tiếp',
+            creator: item.streamer?.name || 'Người phát trực tiếp',
             avatar: item.streamer?.name ? item.streamer.name.slice(0, 2).toUpperCase() : 'SP',
             avatarUrl: item.streamer?.avatar || '',
             image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
-            views: `${item.viewers_count || 0}`,
-            time: 'Live now',
-            duration: 'Live',
-            category: item.category || 'General',
+            views: formatViews(item.viewers_count),
+            time: 'Đang phát trực tiếp',
+            duration: 'Trực tiếp',
+            category: item.category || 'Tổng hợp',
             live: item.is_live,
-            viewers: `${item.viewers_count || 0}`,
+            viewers: formatViews(item.viewers_count),
             hls_url: item.hls_url,
           }))
           setLiveStreamItems(mapped)
+        } else {
+          setLiveStreamItems([])
         }
       })
       .catch((err) => console.error('Failed to load backend streams:', err))
 
     Promise.allSettled([fetchVideos, fetchStreams]).finally(() => setLoading(false))
-  }, [searchQuery])
+  }, [searchQuery, activeCategory])
+
+  const loadMoreFeed = useCallback(() => {
+    if (loadingMore || !hasMore || searchQuery.trim()) return
+    const nextPage = feedPage + 1
+    setLoadingMore(true)
+
+    const feedFetch = activeCategory
+      ? videoApi.getPublicVideos(nextPage, FEED_PAGE_SIZE, activeCategory)
+      : videoApi.getPersonalizedFeed(nextPage, FEED_PAGE_SIZE)
+
+    feedFetch
+      .then((res: any) => {
+        const rawVideos: BackendVideoResponse[] = activeCategory
+          ? res.data || []
+          : (res.data || []).map((r: any) => r.video)
+        if (rawVideos.length > 0) {
+          setVideoItems((prev) => [...prev, ...rawVideos.map(toVideoItem)])
+          setFeedPage(nextPage)
+        }
+        setHasMore(res.pagination ? nextPage < res.pagination.total_pages : rawVideos.length >= FEED_PAGE_SIZE)
+      })
+      .catch((err) => console.error('Failed to load more videos:', err))
+      .finally(() => setLoadingMore(false))
+  }, [activeCategory, feedPage, hasMore, loadingMore, searchQuery])
+
+  // Infinite scroll: observe a sentinel below the feed grid.
+  useEffect(() => {
+    if (searchQuery.trim()) return
+    const node = sentinelRef.current
+    if (!node) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMoreFeed()
+      },
+      { rootMargin: '400px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [loadMoreFeed, searchQuery])
 
   const handleWatch = (id: string) => {
     router.push(`/watch/${id}`)
@@ -105,6 +171,14 @@ export function HomeView() {
 
   const handleWatchLive = (id: string) => {
     router.push(`/live/${id}`)
+  }
+
+  const handleCategoryClick = (cat: string) => {
+    if (activeCategory === cat) {
+      router.push('/')
+    } else {
+      router.push(`/?category=${encodeURIComponent(cat)}`)
+    }
   }
 
   const featuredStream = liveStreamItems[0]
@@ -116,36 +190,34 @@ export function HomeView() {
           <div className="flex items-center justify-between bg-zinc-900/80 border border-white/10 p-4 rounded-2xl">
             <div>
               <div className="text-xs font-semibold text-coral flex items-center gap-1.5">
-                <Search size={14} /> Search Results
+                <Search size={14} /> Kết quả tìm kiếm
               </div>
               <h1 className="text-xl font-bold text-white mt-0.5">
-                Showing results for "{searchQuery}" ({searchResults.length})
+                Kết quả tìm kiếm cho "{searchQuery}" ({searchResults.length})
               </h1>
             </div>
             <button
               onClick={() => router.push('/')}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition-colors"
             >
-              <X size={14} /> Clear Search
+              <X size={14} /> Xóa tìm kiếm
             </button>
           </div>
 
-          {searchResults.length > 0 ? (
+          {loading ? (
+            <SkeletonGrid />
+          ) : searchResults.length > 0 ? (
             <div className="video-grid">
               {searchResults.map((item) => (
-                <VideoCard
-                  key={item.id}
-                  item={item}
-                  onClick={() => handleWatch(item.id)}
-                />
+                <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />
               ))}
             </div>
           ) : (
             <div className="p-12 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center space-y-2">
               <Search size={36} className="text-zinc-500 mb-1" />
-              <h3 className="text-white font-semibold text-sm">No videos found for "{searchQuery}"</h3>
+              <h3 className="text-white font-semibold text-sm">Không tìm thấy video nào cho "{searchQuery}"</h3>
               <p className="text-xs text-zinc-400 max-w-sm">
-                Try searching with different keywords or browse categories below.
+                Hãy thử tìm kiếm với từ khóa khác hoặc xem các danh mục bên dưới.
               </p>
             </div>
           )}
@@ -153,143 +225,151 @@ export function HomeView() {
       ) : (
         <>
           {/* Desktop Hero Banner */}
-      {featuredStream ? (
-        <>
-          <section className="hero hero-desktop">
-            <img src={featuredStream.image} alt={featuredStream.title} />
-            <div className="hero-shade" />
-            <div className="hero-content">
-              <span className="eyebrow hero-eyebrow">Featured live stream</span>
-              <h1>{featuredStream.title}</h1>
-              <p>Streamer: {featuredStream.creator} · Category: {featuredStream.category}</p>
-              <div className="hero-actions">
-                <button
-                  className="coral-button"
+          {!loading && featuredStream ? (
+            <>
+              <section className="hero hero-desktop">
+                <img src={featuredStream.image} alt={featuredStream.title} />
+                <div className="hero-shade" />
+                <div className="hero-content">
+                  <span className="eyebrow hero-eyebrow">Luồng trực tiếp nổi bật</span>
+                  <h1>{featuredStream.title}</h1>
+                  <p>Người phát: {featuredStream.creator} · Danh mục: {featuredStream.category}</p>
+                  <div className="hero-actions">
+                    <button className="coral-button" onClick={() => handleWatchLive(featuredStream.id)}>
+                      <Play size={16} fill="currentColor" /> Xem trực tiếp
+                    </button>
+                    <button className="glass-button" onClick={() => router.push('/channels')}>
+                      <Users size={16} /> Khám phá kênh
+                    </button>
+                  </div>
+                </div>
+                <div className="hero-meta">
+                  <LiveBadge />
+                  <span>{featuredStream.viewers || '0'} người xem</span>
+                  <span>{featuredStream.category}</span>
+                </div>
+              </section>
+
+              {/* Mobile Native Featured Card */}
+              <section className="mobile-featured-card">
+                <div
+                  className="mobile-featured-thumb"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleWatchLive(featuredStream.id)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleWatchLive(featuredStream.id)}
                 >
-                  <Play size={16} fill="currentColor" /> Watch live
-                </button>
+                  <img src={featuredStream.image} alt={featuredStream.title} />
+                  <div className="mobile-featured-badge">
+                    <LiveBadge />
+                  </div>
+                  <span className="mobile-featured-viewers">{featuredStream.viewers || '0'} người xem</span>
+                </div>
+                <div className="mobile-featured-body">
+                  <div className="mobile-featured-tag">Luồng nổi bật</div>
+                  <h2
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleWatchLive(featuredStream.id)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleWatchLive(featuredStream.id)}
+                  >
+                    {featuredStream.title}
+                  </h2>
+                  <p>{featuredStream.creator} · {featuredStream.category}</p>
+                  <button className="coral-button mobile-watch-btn" onClick={() => handleWatchLive(featuredStream.id)}>
+                    <Play size={16} fill="currentColor" /> Xem ngay
+                  </button>
+                </div>
+              </section>
+            </>
+          ) : null}
+
+          <section className="mt-6">
+            <SectionTitle
+              eyebrow="Đang diễn ra"
+              title="Kênh đang trực tiếp"
+              action="Xem tất cả"
+              onActionClick={() => router.push('/channels')}
+            />
+            {loading ? (
+              <SkeletonGrid count={4} className="live-grid" />
+            ) : liveStreamItems.length > 0 ? (
+              <div className="live-grid">
+                {liveStreamItems.map((item) => (
+                  <VideoCard key={item.id} item={item} onClick={() => handleWatchLive(item.id)} />
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+                <Radio size={36} className="text-zinc-500 mb-3 animate-pulse" />
+                <h3 className="text-white font-semibold mb-1 text-sm">Chưa có luồng livestream nào đang phát</h3>
+                <p className="text-xs text-zinc-400 max-w-sm mb-4">
+                  Hãy trở thành người đầu tiên phát sóng! Bạn có thể bật OBS Studio hoặc dùng Studio Go Live để kết nối.
+                </p>
                 <button
-                  className="glass-button"
-                  onClick={() => router.push('/channels')}
+                  onClick={() => router.push('/live')}
+                  className="coral-button px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
                 >
-                  <Users size={16} /> Explore channels
+                  Bật Livestream Ngay
                 </button>
               </div>
-            </div>
-            <div className="hero-meta">
-              <LiveBadge />
-              <span>{featuredStream.viewers || '0'} viewers</span>
-              <span>{featuredStream.category}</span>
-            </div>
+            )}
           </section>
 
-          {/* Mobile Native Featured Card */}
-          <section className="mobile-featured-card">
-            <div className="mobile-featured-thumb" onClick={() => handleWatchLive(featuredStream.id)}>
-              <img src={featuredStream.image} alt={featuredStream.title} />
-              <div className="mobile-featured-badge">
-                <LiveBadge />
+          <section className="mt-8">
+            <SectionTitle
+              eyebrow={activeCategory ? `Danh mục: ${activeCategory}` : 'Dành cho bạn'}
+              title={activeCategory ? `Video trong ${activeCategory}` : 'Mới từ cộng đồng'}
+              action={activeCategory ? 'Xóa bộ lọc' : hasMore ? 'Xem tất cả' : undefined}
+              onActionClick={activeCategory ? () => router.push('/') : hasMore ? loadMoreFeed : undefined}
+            />
+            {loading ? (
+              <SkeletonGrid />
+            ) : videoItems.length > 0 ? (
+              <>
+                <div className="video-grid">
+                  {videoItems.map((item) => (
+                    <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />
+                  ))}
+                </div>
+                {loadingMore && <SkeletonGrid count={4} />}
+                <div ref={sentinelRef} style={{ height: 1 }} />
+              </>
+            ) : (
+              <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+                <Film size={36} className="text-zinc-500 mb-3" />
+                <h3 className="text-white font-semibold mb-1 text-sm">
+                  {activeCategory ? `Chưa có video nào trong danh mục ${activeCategory}` : 'Chưa có video VOD nào trong kho dữ liệu'}
+                </h3>
+                <p className="text-xs text-zinc-400 max-w-sm mb-4">
+                  Hãy tải lên video đầu tiên của bạn để thử nghiệm Pipeline Transcode HLS tự động!
+                </p>
+                <button
+                  onClick={() => router.push('/upload')}
+                  className="glass-button px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/15"
+                >
+                  Tải Video Lên
+                </button>
               </div>
-              <span className="mobile-featured-viewers">{featuredStream.viewers || '0'} viewers</span>
-            </div>
-            <div className="mobile-featured-body">
-              <div className="mobile-featured-tag">Featured stream</div>
-              <h2 onClick={() => handleWatchLive(featuredStream.id)}>
-                {featuredStream.title}
-              </h2>
-              <p>{featuredStream.creator} · {featuredStream.category}</p>
-              <button
-                className="coral-button mobile-watch-btn"
-                onClick={() => handleWatchLive(featuredStream.id)}
-              >
-                <Play size={16} fill="currentColor" /> Watch stream now
-              </button>
+            )}
+          </section>
+
+          <section className="categories mt-8">
+            <SectionTitle eyebrow="Tìm nội dung yêu thích" title="Khám phá danh mục" />
+            <div className="category-row">
+              {CATEGORIES.map((cat, i) => (
+                <button
+                  key={cat}
+                  className={`category-tile cat-${i} ${activeCategory === cat ? 'active' : ''}`}
+                  onClick={() => handleCategoryClick(cat)}
+                  aria-pressed={activeCategory === cat}
+                >
+                  <span>{cat}</span>
+                  <small>{activeCategory === cat ? 'Đang lọc — bấm để bỏ' : 'Danh mục'}</small>
+                </button>
+              ))}
             </div>
           </section>
-        </>
-      ) : null}
-
-      <section className="mt-6">
-        <SectionTitle
-          eyebrow="Happening now"
-          title="Live channels"
-          action="View all"
-          onActionClick={() => router.push('/channels')}
-        />
-        {liveStreamItems.length > 0 ? (
-          <div className="live-grid">
-            {liveStreamItems.map((item) => (
-              <VideoCard
-                key={item.id}
-                item={item}
-                onClick={() => handleWatchLive(item.id)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
-            <Radio size={36} className="text-zinc-500 mb-3 animate-pulse" />
-            <h3 className="text-white font-semibold mb-1 text-sm">Chưa có luồng livestream nào đang phát</h3>
-            <p className="text-xs text-zinc-400 max-w-sm mb-4">
-              Hãy trở thành người đầu tiên phát sóng! Bạn có thể bật OBS Studio hoặc dùng Studio Go Live để kết nối.
-            </p>
-            <button
-              onClick={() => router.push('/live')}
-              className="coral-button px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
-            >
-              Bật Livestream Ngay
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className="mt-8">
-        <SectionTitle
-          eyebrow="Curated for you"
-          title="Fresh from the community"
-          action="Browse all"
-        />
-        {videoItems.length > 0 ? (
-          <div className="video-grid">
-            {videoItems.map((item) => (
-              <VideoCard
-                key={item.id}
-                item={item}
-                onClick={() => handleWatch(item.id)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
-            <Film size={36} className="text-zinc-500 mb-3" />
-            <h3 className="text-white font-semibold mb-1 text-sm">Chưa có video VOD nào trong kho dữ liệu</h3>
-            <p className="text-xs text-zinc-400 max-w-sm mb-4">
-              Hãy tải lên video đầu tiên của bạn để thử nghiệm Pipeline Transcode HLS tự động!
-            </p>
-            <button
-              onClick={() => router.push('/upload')}
-              className="glass-button px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/15"
-            >
-              Tải Video Lên
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className="categories mt-8">
-        <SectionTitle eyebrow="Find your thing" title="Browse categories" />
-        <div className="category-row">
-          {['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle'].map(
-            (cat, i) => (
-              <button key={cat} className={`category-tile cat-${i}`}>
-                <span>{cat}</span>
-                <small>Categories</small>
-              </button>
-            )
-          )}
-        </div>
-      </section>
         </>
       )}
     </div>

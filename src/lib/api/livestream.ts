@@ -3,7 +3,7 @@ import { PageResponse } from './video'
 
 export interface BackendLivestreamResponse {
   id: string
-  streamer: { id: string; name: string; avatar: string }
+  streamer: { id: string; name: string; avatar: string; followers_count: number }
   title: string
   category: string
   thumbnail_url?: string
@@ -16,6 +16,9 @@ export interface BackendLivestreamResponse {
 export interface StreamKeyResponse {
   server_url: string
   stream_key: string
+  is_live: boolean
+  started_at?: string
+  viewers_count: number
 }
 
 export const livestreamApi = {
@@ -36,15 +39,24 @@ export const livestreamApi = {
   resetStreamKey: () =>
     apiFetch<StreamKeyResponse>('/studio/live/reset-key', { method: 'POST' }),
 
-  updateStreamInfo: (id: string, data: { title?: string; category?: string; thumbnail_url?: string }) =>
-    apiFetch<BackendLivestreamResponse>(`/live/streams/${id}`, {
+  // Updates the authenticated streamer's own livestream row (title/category
+  // only — no id param needed, the backend resolves it from the JWT).
+  updateStreamInfo: (data: { title?: string; category?: string }) =>
+    apiFetch<BackendLivestreamResponse>('/studio/live/info', {
       method: 'PUT',
       body: JSON.stringify(data),
-    }).catch(() => ({} as BackendLivestreamResponse)),
+    }),
 
   sendChatMessage: (id: string, username: string, text: string, avatar = 'U') =>
     apiFetch<{ success: boolean }>(`/live/streams/${id}/chat`, {
       method: 'POST',
       body: JSON.stringify({ username, avatar, text }),
+    }),
+
+  // Sends a real heart/reaction to the stream. Backend increments a running
+  // total (not a per-user toggle) and returns the authoritative new total.
+  heartStream: (id: string) =>
+    apiFetch<{ stream_id: string; total_hearts: number }>(`/live/streams/${id}/heart`, {
+      method: 'POST',
     }),
 }

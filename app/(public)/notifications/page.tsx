@@ -1,0 +1,5 @@
+import { NotificationsView } from '@/src/features/notifications/components/notifications-view'
+
+export default function NotificationsPage() {
+  return <NotificationsView />
+}

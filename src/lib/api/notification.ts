@@ -47,3 +47,14 @@ export async function markNotificationAsRead(token: string, id: string): Promise
 
   return res.ok;
 }
+
+export async function markAllNotificationsAsRead(token: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE_URL}/v1/notifications/read-all`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  return res.ok;
+}

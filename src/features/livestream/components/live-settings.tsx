@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
@@ -11,95 +11,100 @@ import {
   Tv,
   Key,
   Sliders,
-  Eye,
-  Globe,
   RefreshCw,
-  Zap,
   Check,
   ExternalLink,
   Share2,
-  MessageSquare,
   Activity,
-  Wifi,
-  Layers,
-  Lock,
-  EyeOff
+  Signal,
+  Loader2
 } from 'lucide-react'
 import { SectionTitle } from '@/src/components/common/section-title'
-import { livestreamApi } from '@/src/lib/api/livestream'
+import { livestreamApi, StreamKeyResponse } from '@/src/lib/api/livestream'
 import { authApi } from '@/src/lib/api/auth'
-import { uploadImageToMinIO } from '@/src/lib/api/upload'
 import { config } from '@/src/lib/config'
+import { useToast } from '@/src/components/common/toast-provider'
+
+const CATEGORIES = ['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle']
+
+const CATEGORY_LABELS: Record<string, string> = {
+  Gaming: 'Trò chơi',
+  Music: 'Âm nhạc',
+  Science: 'Khoa học',
+  Travel: 'Du lịch',
+  Film: 'Phim',
+  Lifestyle: 'Phong cách sống',
+}
 
 export function LiveSettings() {
   const router = useRouter()
-  const thumbnailFileRef = React.useRef<HTMLInputElement>(null)
-  const [uploadingThumb, setUploadingThumb] = useState(false)
+  const toast = useToast()
   const [serverUrl, setServerUrl] = useState(config.rtmpServerUrl)
-  const [streamKey, setStreamKey] = useState('sk_live_8h2k_92md_71px')
-  const [streamId, setStreamId] = useState('1')
+  const [streamKey, setStreamKey] = useState('')
+  const [streamId, setStreamId] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
-  const [title, setTitle] = useState('Building PipeVid Real-time Streaming & Architecture')
-  const [description, setDescription] = useState(
-    'Join our live stream where we demonstrate RTMP ingestion, video transcoding microservices, and high-concurrency event handling.'
-  )
-  const [category, setCategory] = useState('Technology')
-  const [visibility, setVisibility] = useState('Public')
-  const [thumbnailUrl, setThumbnailUrl] = useState('')
-  const [latencyMode, setLatencyMode] = useState('Low Latency')
-  const [enableChat, setEnableChat] = useState(true)
-  const [saveVod, setSaveVod] = useState(true)
-  const [publicWatchUrl, setPublicWatchUrl] = useState('/live/1')
+
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState(CATEGORIES[0])
 
   const [isLive, setIsLive] = useState(false)
-  const [isConnecting, setIsConnecting] = useState(false)
-  const [streamKeyLoading, setStreamKeyLoading] = useState(false)
-  const [savedSuccess, setSavedSuccess] = useState(false)
+  const [startedAt, setStartedAt] = useState<string | undefined>(undefined)
+  const [viewersCount, setViewersCount] = useState(0)
+  const [streamKeyLoading, setStreamKeyLoading] = useState(true)
+  const [resettingKey, setResettingKey] = useState(false)
+  const [saving, setSaving] = useState(false)
 
-  // Fetch logged in user profile to get streamId
+  // Fetch logged in user profile to build the viewer playback link.
   useEffect(() => {
     authApi
       .getProfile()
       .then((user) => {
-        if (user && user.id) {
-          setStreamId(user.id)
-        }
+        if (user && user.id) setStreamId(user.id)
       })
-      .catch(() => {
-        // Fallback to default demo stream id '1'
-      })
+      .catch(() => {})
   }, [])
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setPublicWatchUrl(`${window.location.origin}/live/${streamId}`)
-    } else {
-      setPublicWatchUrl(`/live/${streamId}`)
-    }
-  }, [streamId])
+  const applyKeyResponse = useCallback((res: StreamKeyResponse) => {
+    setServerUrl(res.server_url || config.rtmpServerUrl)
+    setStreamKey(res.stream_key)
+    setIsLive(!!res.is_live)
+    setStartedAt(res.started_at)
+    setViewersCount(res.viewers_count || 0)
+  }, [])
 
-  // Fetch backend stream key if available
+  const fetchStreamKey = useCallback(() => {
+    return livestreamApi
+      .getStreamKey()
+      .then(applyKeyResponse)
+      .catch((err) => {
+        console.error('Failed to fetch stream key:', err)
+        toast.error('Không thể tải thông tin stream key. Vui lòng tải lại trang.')
+      })
+  }, [applyKeyResponse, toast])
+
   useEffect(() => {
     setStreamKeyLoading(true)
-    livestreamApi
-      .getStreamKey()
-      .then((res) => {
-        if (res && res.stream_key) {
-          if (res.server_url) setServerUrl(res.server_url)
-          setStreamKey(res.stream_key)
-        }
-      })
-      .catch(() => {
-        // Fallback to default mock key
-      })
-      .finally(() => {
-        setStreamKeyLoading(false)
-      })
+    fetchStreamKey().finally(() => setStreamKeyLoading(false))
+
+    // Poll the real live status while the streamer has this page open, so
+    // it reflects OBS actually connecting through SRS without a refresh.
+    const interval = setInterval(() => {
+      livestreamApi.getStreamKey().then(applyKeyResponse).catch(() => {})
+    }, 10000)
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const publicWatchUrl =
+    typeof window !== 'undefined' && streamId
+      ? `${window.location.origin}/live/${streamId}`
+      : streamId
+      ? `/live/${streamId}`
+      : ''
+
   const copyToClipboard = (text: string, fieldName: string) => {
-    if (typeof window !== 'undefined' && navigator.clipboard) {
+    if (typeof window !== 'undefined' && navigator.clipboard && text) {
       navigator.clipboard.writeText(text)
       setCopied(fieldName)
       setTimeout(() => setCopied(null), 2500)
@@ -108,42 +113,40 @@ export function LiveSettings() {
 
   const handleResetKey = async () => {
     if (
-      confirm(
-        'Are you sure you want to reset your stream key? Your current stream key will be invalidated immediately.'
+      !confirm(
+        'Bạn có chắc chắn muốn đặt lại stream key không? Stream key hiện tại sẽ bị vô hiệu hóa ngay lập tức.'
       )
     ) {
-      setStreamKeyLoading(true)
-      try {
-        const res = await livestreamApi.resetStreamKey()
-        if (res && res.stream_key) {
-          setStreamKey(res.stream_key)
-          if (res.server_url) setServerUrl(res.server_url)
-        } else {
-          setStreamKey(`sk_live_${Math.random().toString(36).substring(2, 10)}`)
-        }
-      } catch {
-        setStreamKey(`sk_live_${Math.random().toString(36).substring(2, 10)}`)
-      } finally {
-        setStreamKeyLoading(false)
-      }
+      return
+    }
+    setResettingKey(true)
+    try {
+      const res = await livestreamApi.resetStreamKey()
+      applyKeyResponse(res)
+      toast.success('Đã tạo stream key mới.')
+    } catch (err) {
+      console.error('Failed to reset stream key:', err)
+      toast.error('Không thể reset stream key. Key hiện tại vẫn còn hiệu lực.')
+    } finally {
+      setResettingKey(false)
     }
   }
 
-  const handleToggleStream = () => {
-    if (!isLive) {
-      setIsConnecting(true)
-      setTimeout(() => {
-        setIsConnecting(false)
-        setIsLive(true)
-      }, 1500)
-    } else {
-      setIsLive(false)
+  const handleSaveSettings = async () => {
+    if (!title.trim()) {
+      toast.error('Vui lòng nhập tiêu đề buổi live trước khi lưu.')
+      return
     }
-  }
-
-  const handleSaveSettings = () => {
-    setSavedSuccess(true)
-    setTimeout(() => setSavedSuccess(false), 2500)
+    setSaving(true)
+    try {
+      await livestreamApi.updateStreamInfo({ title: title.trim(), category })
+      toast.success('Đã lưu thông tin buổi live.')
+    } catch (err) {
+      console.error('Failed to save stream info:', err)
+      toast.error('Không thể lưu thông tin buổi live. Vui lòng thử lại.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -152,38 +155,34 @@ export function LiveSettings() {
       <div className="page-intro">
         <div>
           <button className="back-link mb-3" onClick={() => router.push('/dashboard')}>
-            <ChevronLeft size={16} /> Back to Studio Dashboard
+            <ChevronLeft size={16} /> Quay lại Bảng điều khiển Studio
           </button>
           <div className="flex items-center gap-2 mb-1">
             <span className="eyebrow-badge">
-              <Radio size={12} className="animate-pulse text-primary" /> STREAMER STUDIO
+              <Radio size={12} className="animate-pulse text-primary" /> STUDIO STREAMER
             </span>
             {isLive ? (
               <span className="status-badge badge-complete">
-                <i className="pulse-dot" /> BROADCASTING LIVE
-              </span>
-            ) : isConnecting ? (
-              <span className="status-badge badge-processing">
-                <i className="badge-pulse-dot" /> CONNECTING ENCODER...
+                <i className="pulse-dot" /> ĐANG PHÁT TRỰC TIẾP
               </span>
             ) : (
               <span className="status-badge badge-pending">
-                <Activity size={12} /> READY TO CONNECT
+                <Activity size={12} /> CHƯA NHẬN LUỒNG
               </span>
             )}
           </div>
-          <h1>Stream Setup & Go Live</h1>
-          <p>Configure your encoder, manage stream details, and start broadcasting to your audience.</p>
+          <h1>Thiết lập Stream</h1>
+          <p>Cấu hình encoder (OBS Studio) và quản lý thông tin buổi live. Trạng thái bên dưới phản ánh đúng những gì hệ thống đang nhận được.</p>
         </div>
       </div>
 
       {/* Stepper Bar */}
       <div className="upload-stepper-bar">
-        <div className={`step-item ${isLive || isConnecting ? 'completed' : 'active'}`}>
+        <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
           <div className="step-number">
             <Tv size={14} />
           </div>
-          <span>1. Encoder Setup</span>
+          <span>1. Thiết lập Encoder</span>
         </div>
         <ChevronRight size={14} className="step-arrow" />
         <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
@@ -193,18 +192,18 @@ export function LiveSettings() {
           <span>2. Server & Key</span>
         </div>
         <ChevronRight size={14} className="step-arrow" />
-        <div className={`step-item ${isLive ? 'active' : ''}`}>
+        <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
           <div className="step-number">
             <Sliders size={14} />
           </div>
-          <span>3. Broadcast Details</span>
+          <span>3. Thông tin buổi phát</span>
         </div>
         <ChevronRight size={14} className="step-arrow" />
-        <div className={`step-item ${isLive ? 'completed' : ''}`}>
+        <div className={`step-item ${isLive ? 'active' : ''}`}>
           <div className="step-number">
             <Radio size={14} />
           </div>
-          <span>4. Live Airing</span>
+          <span>4. Đang phát trực tiếp</span>
         </div>
       </div>
 
@@ -215,23 +214,23 @@ export function LiveSettings() {
           {/* Connection Details Section */}
           <section className="studio-panel">
             <SectionTitle
-              eyebrow="Connection Credentials"
-              title="Stream setup & RTMP configuration"
-              action={streamKeyLoading ? 'Loading key...' : 'Refresh'}
+              eyebrow="Thông tin kết nối"
+              title="Thiết lập stream & cấu hình RTMP"
+              action={streamKeyLoading ? 'Đang tải...' : 'Làm mới'}
               onActionClick={() => {
                 setStreamKeyLoading(true)
-                setTimeout(() => setStreamKeyLoading(false), 500)
+                fetchStreamKey().finally(() => setStreamKeyLoading(false))
               }}
             />
             <p className="meta-text mb-4">
-              Copy these server parameters into OBS Studio, Streamlabs, or vMix to connect your broadcast.
+              Sao chép các thông số server này vào OBS Studio, Streamlabs hoặc vMix để kết nối buổi phát của bạn.
             </p>
 
             {/* Server URL Field */}
             <div className="copy-field">
               <label>
                 <span>Server URL (RTMP)</span>
-                <span className="text-xs text-muted-foreground">Port: 1935 (Default)</span>
+                <span className="text-xs text-muted-foreground">Cổng: 1935 (Mặc định)</span>
               </label>
               <div className="copy-field-box">
                 <code>{serverUrl}</code>
@@ -240,7 +239,7 @@ export function LiveSettings() {
                   onClick={() => copyToClipboard(serverUrl, 'url')}
                 >
                   {copied === 'url' ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied === 'url' ? 'Copied!' : 'Copy'}</span>
+                  <span>{copied === 'url' ? 'Đã sao chép!' : 'Sao chép'}</span>
                 </button>
               </div>
             </div>
@@ -249,31 +248,33 @@ export function LiveSettings() {
             <div className="copy-field">
               <label>
                 <span>Stream Key</span>
-                <button
-                  className="show-key-btn"
-                  onClick={() => setShowKey(!showKey)}
-                >
-                  {showKey ? 'Hide key' : 'Show key'}
+                <button className="show-key-btn" onClick={() => setShowKey(!showKey)}>
+                  {showKey ? 'Ẩn key' : 'Hiện key'}
                 </button>
               </label>
               <div className="copy-field-box">
                 <code>
-                  {showKey ? streamKey : '••••••••••••••••••••••••••••••••'}
+                  {streamKeyLoading
+                    ? 'Đang tải...'
+                    : showKey
+                    ? streamKey
+                    : '••••••••••••••••••••••••••••••••'}
                 </code>
                 <button
                   className={`copy-btn ${copied === 'key' ? 'copied' : ''}`}
                   onClick={() => copyToClipboard(streamKey, 'key')}
+                  disabled={!streamKey}
                 >
                   {copied === 'key' ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied === 'key' ? 'Copied!' : 'Copy'}</span>
+                  <span>{copied === 'key' ? 'Đã sao chép!' : 'Sao chép'}</span>
                 </button>
                 <button
                   className="icon-action-btn ml-1"
-                  title="Reset stream key"
+                  title="Đặt lại stream key"
                   onClick={handleResetKey}
-                  disabled={streamKeyLoading}
+                  disabled={resettingKey || streamKeyLoading}
                 >
-                  <RefreshCw size={14} className={streamKeyLoading ? 'animate-spin' : ''} />
+                  <RefreshCw size={14} className={resettingKey ? 'animate-spin' : ''} />
                 </button>
               </div>
             </div>
@@ -281,22 +282,24 @@ export function LiveSettings() {
             {/* Public Watch Link */}
             <div className="copy-field">
               <label>
-                <span>Viewer Playback URL</span>
-                <span className="text-xs text-primary font-semibold">Public Link</span>
+                <span>URL phát cho người xem</span>
+                <span className="text-xs text-primary font-semibold">Link công khai</span>
               </label>
               <div className="copy-field-box">
-                <code>{publicWatchUrl}</code>
+                <code>{publicWatchUrl || 'Đang tải...'}</code>
                 <button
                   className={`copy-btn ${copied === 'link' ? 'copied' : ''}`}
                   onClick={() => copyToClipboard(publicWatchUrl, 'link')}
+                  disabled={!publicWatchUrl}
                 >
                   {copied === 'link' ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied === 'link' ? 'Copied!' : 'Copy'}</span>
+                  <span>{copied === 'link' ? 'Đã sao chép!' : 'Sao chép'}</span>
                 </button>
                 <button
                   className="icon-action-btn ml-1"
-                  title="Open live preview page"
-                  onClick={() => router.push(`/live/${streamId}`)}
+                  title="Mở trang xem trực tiếp"
+                  onClick={() => streamId && router.push(`/live/${streamId}`)}
+                  disabled={!streamId}
                 >
                   <ExternalLink size={14} />
                 </button>
@@ -307,9 +310,9 @@ export function LiveSettings() {
             <div className="obs-note">
               <ShieldCheck size={20} className="flex-shrink-0 mt-0.5" />
               <div className="obs-note-content">
-                <strong>Keep your stream key secure and private</strong>
+                <strong>Giữ stream key an toàn và bí mật</strong>
                 <small>
-                  Anyone with this key can broadcast directly to your stream channel. Never share your key during a stream.
+                  Bất kỳ ai có key này đều có thể phát trực tiếp lên kênh của bạn. Không bao giờ chia sẻ key trong lúc đang phát.
                 </small>
               </div>
             </div>
@@ -317,18 +320,18 @@ export function LiveSettings() {
 
           {/* Stream Metadata Section */}
           <section className="studio-panel">
-            <SectionTitle eyebrow="Metadata & Info" title="Stream Information" />
+            <SectionTitle eyebrow="Thông tin bổ sung" title="Thông tin buổi live" />
 
             <div className="upload-form-fields">
               <div className="field">
                 <span>
-                  Stream Title <i className="required-star">*</i>
+                  Tiêu đề buổi live <i className="required-star">*</i>
                 </span>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Enter stream title..."
+                  placeholder="Nhập tiêu đề buổi live..."
                   maxLength={100}
                 />
                 <span className="text-xs text-muted-foreground self-end font-normal">
@@ -337,128 +340,20 @@ export function LiveSettings() {
               </div>
 
               <div className="field">
-                <div className="flex items-center justify-between mb-1">
-                  <span>Stream Cover / Thumbnail Image (Ảnh bìa Livestream)</span>
-                  <input
-                    type="file"
-                    ref={thumbnailFileRef}
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setUploadingThumb(true)
-                        try {
-                          const url = await uploadImageToMinIO(e.target.files[0])
-                          setThumbnailUrl(url)
-                        } catch (err) {
-                          console.error(err)
-                        } finally {
-                          setUploadingThumb(false)
-                        }
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => thumbnailFileRef.current?.click()}
-                    disabled={uploadingThumb}
-                    className="text-xs text-coral hover:underline font-semibold flex items-center gap-1"
-                  >
-                    {uploadingThumb ? 'Đang tải lên MinIO...' : '📁 Tải ảnh từ máy tính lên MinIO S3'}
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                  placeholder="http://localhost:9000/raw-videos/... hoặc chọn file từ máy tính"
-                />
-                {thumbnailUrl && (
-                  <div className="mt-2 w-36 h-24 rounded-xl overflow-hidden border border-white/10 relative shadow-md">
-                    <img src={thumbnailUrl} alt="Stream Thumbnail Preview" className="w-full h-full object-cover" />
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="field">
-                  <span>Category</span>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    <option value="Technology">Technology & Coding</option>
-                    <option value="Gaming">Gaming & Esports</option>
-                    <option value="Creative">Creative & Design</option>
-                    <option value="Music">Music & Performance</option>
-                    <option value="Education">Education & Tutorials</option>
-                    <option value="Entertainment">Entertainment & Vlogs</option>
-                  </select>
-                </div>
-
-                <div className="field">
-                  <span>Visibility</span>
-                  <select
-                    value={visibility}
-                    onChange={(e) => setVisibility(e.target.value)}
-                  >
-                    <option value="Public">Public (Anyone can watch)</option>
-                    <option value="Unlisted">Unlisted (Link access only)</option>
-                    <option value="Private">Private (Streamer only)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="field">
-                <span>Description</span>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe your stream broadcast..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="field">
-                  <span>Latency Mode</span>
-                  <select
-                    value={latencyMode}
-                    onChange={(e) => setLatencyMode(e.target.value)}
-                  >
-                    <option value="Ultra Low Latency">Ultra Low Latency (Fast real-time chat)</option>
-                    <option value="Low Latency">Low Latency (Balanced performance)</option>
-                    <option value="Normal Latency">Normal Latency (Highest stability)</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-3 pt-6">
-                  <label className="check-field">
-                    <input
-                      type="checkbox"
-                      checked={enableChat}
-                      onChange={(e) => setEnableChat(e.target.checked)}
-                    />
-                    <span>Enable Live Chat for viewers</span>
-                  </label>
-                  <label className="check-field">
-                    <input
-                      type="checkbox"
-                      checked={saveVod}
-                      onChange={(e) => setSaveVod(e.target.checked)}
-                    />
-                    <span>Automatically record VOD replay after stream ends</span>
-                  </label>
-                </div>
+                <span>Danh mục</span>
+                <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_LABELS[c] || c}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  className="page-btn"
-                  onClick={handleSaveSettings}
-                >
-                  {savedSuccess ? <Check size={14} className="text-green-400" /> : null}
-                  <span>{savedSuccess ? 'Settings Saved!' : 'Save Details'}</span>
+                <button className="page-btn" onClick={handleSaveSettings} disabled={saving}>
+                  {saving && <Loader2 size={14} className="animate-spin" />}
+                  <span>{saving ? 'Đang lưu...' : 'Lưu thông tin'}</span>
                 </button>
               </div>
             </div>
@@ -467,24 +362,18 @@ export function LiveSettings() {
 
         {/* Sidebar Right Column */}
         <div className="live-side-col">
-          {/* Real-time Signal Preview Box */}
+          {/* Real-time Signal Status Box — reflects the actual is_live/viewers_count from the backend, not a simulation */}
           <div className="signal-monitor-card">
             {isLive ? (
               <div className="flex flex-col items-center">
                 <div className="live-badge mb-2">
-                  <i /> LIVE BROADCAST
+                  <i /> ĐANG PHÁT TRỰC TIẾP
                 </div>
-                <strong className="text-white">Signal Active</strong>
-                <p className="text-xs text-green-400 font-semibold mt-1">1080p60 @ 6000 kbps</p>
-              </div>
-            ) : isConnecting ? (
-              <div className="flex flex-col items-center">
-                <div className="signal-radar">
-                  <Wifi size={24} className="animate-bounce" />
-                  <i />
-                </div>
-                <strong>Detecting Signal...</strong>
-                <p>Waiting for RTMP handshake</p>
+                <strong className="text-white">Đang nhận luồng</strong>
+                <p className="text-xs text-green-400 font-semibold mt-1">
+                  {viewersCount} người đang xem
+                  {startedAt ? ` · bắt đầu lúc ${new Date(startedAt).toLocaleTimeString()}` : ''}
+                </p>
               </div>
             ) : (
               <div className="flex flex-col items-center">
@@ -492,54 +381,34 @@ export function LiveSettings() {
                   <Tv size={24} />
                   <i />
                 </div>
-                <strong>Offline Signal</strong>
-                <p>Start streaming in OBS to preview</p>
+                <strong>Chưa nhận luồng</strong>
+                <p>Mở OBS Studio và bấm &quot;Start Streaming&quot; để bắt đầu.</p>
               </div>
             )}
           </div>
 
-          {/* Broadcast Action Card */}
+          {/* Broadcast Status Card — no fake "Start streaming" button here:
+              this system's livestream lifecycle starts from OBS -> RTMP ->
+              SRS -> webhook, not a button on this page. */}
           <div className="side-card">
             <div className="card-header">
-              <Radio size={18} className="text-primary" />
-              <span>Broadcast Control</span>
+              <Signal size={18} className="text-primary" />
+              <span>Trạng thái phát</span>
             </div>
 
             <p className="text-xs text-muted-foreground">
               {isLive
-                ? 'Your stream is currently live and broadcasting to viewers.'
-                : 'Click below to simulate starting the stream or toggle broadcast state.'}
+                ? 'Hệ thống đang nhận luồng từ OBS và phát trực tiếp tới người xem.'
+                : 'Mở OBS Studio, dán Server URL + Stream Key bên trên, rồi bấm Start Streaming trong OBS — trạng thái ở đây sẽ tự cập nhật khi hệ thống nhận được luồng.'}
             </p>
-
-            <button
-              className={`coral-button upload-publish-btn w-full ${isLive ? 'bg-rose-600 border-rose-500' : ''}`}
-              onClick={handleToggleStream}
-              disabled={isConnecting}
-            >
-              {isConnecting ? (
-                <>
-                  <RefreshCw size={16} className="animate-spin" />
-                  <span>Connecting...</span>
-                </>
-              ) : isLive ? (
-                <>
-                  <Radio size={16} />
-                  <span>End Stream Broadcast</span>
-                </>
-              ) : (
-                <>
-                  <Zap size={16} />
-                  <span>Start Streaming Now</span>
-                </>
-              )}
-            </button>
 
             <button
               className="outline-small justify-center w-full"
               onClick={() => copyToClipboard(`${serverUrl}/${streamKey}`, 'all')}
+              disabled={!streamKey}
             >
               <Share2 size={14} />
-              <span>{copied === 'all' ? 'Copied Full RTMP URI!' : 'Copy Combined RTMP URI'}</span>
+              <span>{copied === 'all' ? 'Đã sao chép URI RTMP đầy đủ!' : 'Sao chép URI RTMP kết hợp'}</span>
             </button>
           </div>
 
@@ -548,27 +417,27 @@ export function LiveSettings() {
             <div className="obs-header">
               <span className="obs-logo-pill">OBS</span>
               <div>
-                <h3 className="text-sm font-bold text-white">OBS Studio Guide</h3>
-                <p className="text-xs text-muted-foreground">4 quick steps to connect</p>
+                <h3 className="text-sm font-bold text-white">Hướng dẫn OBS Studio</h3>
+                <p className="text-xs text-muted-foreground">4 bước nhanh để kết nối</p>
               </div>
             </div>
 
             <div className="obs-steps-list">
               <div className="obs-step-item">
                 <span className="obs-step-num">1</span>
-                <span>Open <strong>OBS Studio</strong> &gt; go to <strong>Settings</strong> &gt; <strong>Stream</strong>.</span>
+                <span>Mở <strong>OBS Studio</strong> &gt; vào <strong>Settings</strong> &gt; <strong>Stream</strong>.</span>
               </div>
               <div className="obs-step-item">
                 <span className="obs-step-num">2</span>
-                <span>Select <strong>Service: Custom...</strong></span>
+                <span>Chọn <strong>Service: Custom...</strong></span>
               </div>
               <div className="obs-step-item">
                 <span className="obs-step-num">3</span>
-                <span>Paste the <strong>Server URL</strong> and <strong>Stream Key</strong> above.</span>
+                <span>Dán <strong>Server URL</strong> và <strong>Stream Key</strong> ở trên vào.</span>
               </div>
               <div className="obs-step-item">
                 <span className="obs-step-num">4</span>
-                <span>Click <strong>Start Streaming</strong> in OBS!</span>
+                <span>Bấm <strong>Start Streaming</strong> trong OBS!</span>
               </div>
             </div>
           </div>

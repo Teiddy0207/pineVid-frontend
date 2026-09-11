@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { Sparkles, Menu, Search, Bell, Video, Upload, Radio } from 'lucide-react'
@@ -11,7 +11,12 @@ import { videoApi } from '@/src/lib/api/video'
 import { getAuthToken } from '@/src/lib/api/client'
 
 import { API_BASE_URL } from '@/src/lib/config'
-import { fetchNotifications, markNotificationAsRead, NotificationItem } from '@/src/lib/api/notification'
+import {
+  fetchNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+  NotificationItem,
+} from '@/src/lib/api/notification'
 
 interface HeaderProps {
   role: Role
@@ -27,6 +32,8 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState<number>(0)
   const [showNotifDropdown, setShowNotifDropdown] = useState(false)
+  const [bellBounce, setBellBounce] = useState(false)
+  const notifRef = useRef<HTMLDivElement>(null)
 
   const loadNotifications = () => {
     const token = getAuthToken()
@@ -54,6 +61,10 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         const notif: NotificationItem = JSON.parse(event.data)
         setNotifications((prev) => [notif, ...prev])
         setUnreadCount((prev) => prev + 1)
+        // Bounce once to catch attention, then stop — an unbounded
+        // animate-bounce distracts for as long as any notification is unread.
+        setBellBounce(true)
+        setTimeout(() => setBellBounce(false), 1000)
       } catch (err) {
         // ignore parse error
       }
@@ -63,6 +74,18 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
       eventSource.close()
     }
   }, [profile])
+
+  // Close the notification dropdown when clicking anywhere outside of it.
+  useEffect(() => {
+    if (!showNotifDropdown) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotifDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showNotifDropdown])
 
   const handleNotificationClick = async (n: NotificationItem) => {
     const token = getAuthToken()
@@ -76,6 +99,18 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
     setShowNotifDropdown(false)
     if (n.target_url) {
       router.push(n.target_url)
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    const token = getAuthToken()
+    if (!token) return
+    try {
+      await markAllNotificationsAsRead(token)
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
+      setUnreadCount(0)
+    } catch (err) {
+      console.error('Failed to mark all notifications as read:', err)
     }
   }
 
@@ -164,7 +199,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <button
           className="mobile-menu"
           onClick={onOpenMobileNav}
-          aria-label="Open menu"
+          aria-label="Mở menu"
         >
           <Menu size={21} />
         </button>
@@ -182,7 +217,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <input
           ref={searchInputRef}
           type="text"
-          placeholder="Search videos, channels..."
+          placeholder="Tìm kiếm video, kênh..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => {
@@ -276,14 +311,15 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         <button
           className="mobile-search-btn"
           onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-          aria-label="Search"
+          aria-label="Tìm kiếm"
         >
           <Search size={18} />
         </button>
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button
             className="header-icon relative"
-            aria-label="Notifications"
+            aria-label="Thông báo"
+            aria-expanded={showNotifDropdown}
             onClick={() => {
               setShowNotifDropdown(!showNotifDropdown)
               if (!showNotifDropdown && profile) {
@@ -293,7 +329,11 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
           >
             <Bell size={18} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-extrabold text-[10px] rounded-full flex items-center justify-center animate-bounce shadow-lg shadow-rose-500/50">
+              <span
+                className={`absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-extrabold text-[10px] rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 ${
+                  bellBounce ? 'animate-bounce' : ''
+                }`}
+              >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -306,22 +346,33 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                 <span className="text-[11px] font-bold text-coral uppercase tracking-wider flex items-center gap-1.5">
                   <Bell size={13} /> Thông báo mới ({unreadCount} chưa đọc)
                 </span>
-                <button
-                  onClick={() => setShowNotifDropdown(false)}
-                  className="text-[10px] text-zinc-400 hover:text-white transition-colors"
-                >
-                  Đóng
-                </button>
+                <div className="flex items-center gap-3">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllRead}
+                      className="text-[10px] text-zinc-400 hover:text-white transition-colors"
+                    >
+                      Đánh dấu tất cả
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowNotifDropdown(false)}
+                    className="text-[10px] text-zinc-400 hover:text-white transition-colors"
+                  >
+                    Đóng
+                  </button>
+                </div>
               </div>
 
               {/* Notification Items List */}
               <div className="overflow-y-auto space-y-1.5 max-h-[340px] pr-1 scrollbar-thin scrollbar-thumb-zinc-800">
                 {notifications.length > 0 ? (
                   notifications.map((n) => (
-                    <div
+                    <button
                       key={n.id}
+                      type="button"
                       onClick={() => handleNotificationClick(n)}
-                      className={`flex items-start gap-3 p-2.5 rounded-2xl border transition-all cursor-pointer group ${
+                      className={`w-full flex items-start gap-3 p-2.5 rounded-2xl border transition-all cursor-pointer group text-left ${
                         !n.is_read
                           ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20'
                           : 'hover:bg-white/10 border-transparent hover:border-white/10'
@@ -348,7 +399,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                           {n.message}
                         </p>
                       </div>
-                    </div>
+                    </button>
                   ))
                 ) : (
                   <div className="py-8 text-center text-xs text-zinc-400 space-y-1">
@@ -358,24 +409,33 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                   </div>
                 )}
               </div>
+              <Link
+                href="/notifications"
+                onClick={() => setShowNotifDropdown(false)}
+                className="block text-center text-[11px] font-semibold text-zinc-300 hover:text-white py-2 border-t border-white/10 transition-colors"
+              >
+                Xem tất cả thông báo
+              </Link>
             </div>
           )}
         </div>
-        
+
         {/* Direct Go Live Button */}
         <Link
           href="/live"
           className="coral-button rounded-xl gap-1.5 font-bold px-3 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 shadow-lg shadow-rose-500/25 transition-all"
+          aria-label="Phát trực tiếp"
         >
-          <Radio size={14} className="animate-pulse text-white" /> Go Live
+          <Radio size={14} className="animate-pulse text-white" /> <span className="header-btn-label">Phát trực tiếp</span>
         </Link>
 
         {/* Upload Video Button */}
         <Link
           href="/upload"
           className="glass-button rounded-xl gap-1.5 font-semibold px-3 py-1.5 flex items-center text-xs text-white hover:bg-white/15 transition-all"
+          aria-label="Tải lên"
         >
-          <Upload size={14} /> Upload
+          <Upload size={14} /> <span className="header-btn-label">Tải lên</span>
         </Link>
 
         {isStudio && (
@@ -386,14 +446,14 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
               router.push('/')
             }}
           >
-            <Video size={14} /> Viewer Mode
+            <Video size={14} /> Chế độ người xem
           </button>
         )}
 
         <button
           className="avatar-button"
           onClick={() => router.push(profile ? (isStudio ? '/dashboard' : '/profile') : '/login')}
-          title={profile ? profile.username : 'Click to Login'}
+          title={profile ? profile.username : 'Nhấp để đăng nhập'}
         >
           <Avatar text={avatarText} image={profile?.avatar} />
         </button>

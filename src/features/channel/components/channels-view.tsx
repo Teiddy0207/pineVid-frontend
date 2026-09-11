@@ -7,12 +7,13 @@ import { Avatar } from '@/src/components/common/avatar'
 import { LiveBadge } from '@/src/components/common/live-badge'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { ChannelItem } from '@/src/types'
+import { formatViews } from '@/src/lib/utils/format'
 
 export function ChannelsView() {
   const router = useRouter()
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [channelList, setChannelList] = useState<ChannelItem[]>([])
-  const categories = ['All', 'Gaming', 'Science', 'Music', 'Travel', 'Film']
+  const categories = ['All', 'Gaming', 'Science', 'Music', 'Travel', 'Film', 'Lifestyle']
 
   useEffect(() => {
     livestreamApi
@@ -26,7 +27,7 @@ export function ChannelsView() {
               name: channelName,
               handle: `@${channelName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
               avatar: channelName.slice(0, 2).toUpperCase(),
-              followers: `${(item.viewers_count || 0) * 3 + 120}`,
+              followers: formatViews(item.streamer?.followers_count),
               live: item.is_live,
               category: item.category || 'General',
               color: ['coral', 'cyan', 'emerald', 'rose'][idx % 4],
@@ -47,9 +48,9 @@ export function ChannelsView() {
     <div className="content-view">
       <div className="page-intro">
         <div>
-          <p className="eyebrow">The people behind the streams</p>
-          <h1>Channels</h1>
-          <p>Find your next favorite creator.</p>
+          <p className="eyebrow">Những người đứng sau các buổi live</p>
+          <h1>Kênh</h1>
+          <p>Tìm nhà sáng tạo yêu thích tiếp theo của bạn.</p>
         </div>
       </div>
 
@@ -71,7 +72,7 @@ export function ChannelsView() {
               transition: 'all 0.2s ease',
             }}
           >
-            {cat}
+            {cat === 'All' ? 'Tất cả' : cat}
           </button>
         ))}
       </div>
@@ -85,22 +86,20 @@ export function ChannelsView() {
                 <Avatar text={channel.avatar} size="large" />
                 <div className="channel-main">
                   <div>
-                    <h3>
-                      {channel.name} <span className="verified">✓</span>
-                    </h3>
+                    <h3>{channel.name}</h3>
                     <p>{channel.handle}</p>
                   </div>
-                  {channel.live ? <LiveBadge /> : <span className="offline-label">Offline</span>}
+                  {channel.live ? <LiveBadge /> : <span className="offline-label">Ngoại tuyến</span>}
                 </div>
                 <div className="channel-foot">
                   <span>
-                    <Users size={14} /> {channel.followers} followers
+                    <Users size={14} /> {channel.followers} người theo dõi
                   </span>
                   <button
                     className="outline-small"
                     onClick={() => router.push(`/live/${channel.id}`)}
                   >
-                    {channel.live ? 'Watch live' : 'View channel'}
+                    {channel.live ? 'Xem trực tiếp' : 'Xem kênh'}
                   </button>
                 </div>
               </div>
@@ -118,7 +117,7 @@ export function ChannelsView() {
             onClick={() => router.push('/live')}
             className="coral-button px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
           >
-            Go Live Ngay
+            Bắt đầu Live ngay
           </button>
         </div>
       )}

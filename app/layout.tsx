@@ -1,10 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { ToastProvider } from '@/src/components/common/toast-provider'
+import { RouteProgressBar } from '@/src/components/layout/route-progress-bar'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'streamly · Watch what moves you',
-  description: 'A live video and creator platform for watching, sharing, and going live.',
+  title: 'PipeVid · Xem những gì chạm đến bạn',
+  description: 'Nền tảng video và nhà sáng tạo nội dung để xem, chia sẻ và phát trực tiếp.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -38,7 +40,8 @@ export default function RootLayout({
   return (
     <html lang="vi" className="bg-background">
       <body className="antialiased">
-        {children}
+        <RouteProgressBar />
+        <ToastProvider>{children}</ToastProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

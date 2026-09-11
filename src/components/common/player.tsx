@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
-import { Radio, Play, RefreshCw, Film, AlertCircle } from 'lucide-react'
+import { Radio, Play, RefreshCw, Film, AlertCircle, Gauge, Loader2 } from 'lucide-react'
 import { config } from '@/src/lib/config'
 
 interface PlayerProps {
@@ -11,15 +11,23 @@ interface PlayerProps {
   poster?: string
   isLive?: boolean
   onTimeUpdate?: (currentTimeSec: number) => void
+  onEnded?: () => void
 }
 
 const SAMPLE_HLS_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
+const PLAYBACK_SPEEDS = [0.5, 1, 1.25, 1.5, 2]
 
-export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerProps) {
+export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [streamError, setStreamError] = useState<boolean>(false)
   const [activeSrc, setActiveSrc] = useState<string>('')
   const [isPlayingDemo, setIsPlayingDemo] = useState(false)
+  const [playbackRate, setPlaybackRate] = useState(1)
+  const [isBuffering, setIsBuffering] = useState(false)
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = playbackRate
+  }, [playbackRate, activeSrc])
 
   const rawSrc = hlsUrl || item?.hls_url || item?.hlsUrl || item?.videoUrl
   const isLivestream = Boolean(isLive || item?.live || item?.is_live || (hlsUrl && hlsUrl.includes('/live/')))
@@ -96,6 +104,28 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerPro
     }
   }, [activeSrc, isPlayingDemo])
 
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+
+    const handleWaiting = () => setIsBuffering(true)
+    const handleReady = () => setIsBuffering(false)
+
+    video.addEventListener('waiting', handleWaiting)
+    video.addEventListener('seeking', handleWaiting)
+    video.addEventListener('playing', handleReady)
+    video.addEventListener('seeked', handleReady)
+    video.addEventListener('canplay', handleReady)
+
+    return () => {
+      video.removeEventListener('waiting', handleWaiting)
+      video.removeEventListener('seeking', handleWaiting)
+      video.removeEventListener('playing', handleReady)
+      video.removeEventListener('seeked', handleReady)
+      video.removeEventListener('canplay', handleReady)
+    }
+  }, [streamError])
+
   const handlePlayDemoStream = () => {
     setIsPlayingDemo(true)
     setStreamError(false)
@@ -110,7 +140,7 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerPro
           {poster || item?.image || item?.thumbnail_url ? (
             <img
               src={poster || item?.image || item?.thumbnail_url}
-              alt="Video poster"
+              alt="Ảnh bìa video"
               className="absolute inset-0 w-full h-full object-cover opacity-20 blur-md"
             />
           ) : null}
@@ -123,7 +153,7 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerPro
                 </div>
 
                 <span className="text-xs uppercase tracking-widest font-bold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full mb-3">
-                  Streamer Offline
+                  Streamer Đang Ngoại Tuyến
                 </span>
 
                 <h3 className="font-bold text-xl text-white mb-2">
@@ -141,7 +171,7 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerPro
                 </div>
 
                 <span className="text-xs uppercase tracking-widest font-bold text-coral bg-coral/15 border border-coral/30 px-3 py-1 rounded-full mb-3">
-                  VOD Transcode Pending
+                  VOD Đang Chờ Transcode
                 </span>
 
                 <h3 className="font-bold text-xl text-white mb-2">
@@ -180,15 +210,42 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate }: PlayerPro
           </div>
         </div>
       ) : (
-        <video
-          ref={videoRef}
-          controls
-          playsInline
-          crossOrigin="anonymous"
-          poster={poster || item?.image || item?.thumbnail_url}
-          onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}
-          className="w-full h-full object-cover"
-        />
+        <>
+          <video
+            ref={videoRef}
+            controls
+            playsInline
+            crossOrigin="anonymous"
+            poster={poster || item?.image || item?.thumbnail_url}
+            onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}
+            onEnded={() => !isLivestream && onEnded?.()}
+            className="w-full h-full object-cover"
+          />
+          {isBuffering && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10">
+              <Loader2 size={40} className="text-white/90 animate-spin" />
+            </div>
+          )}
+          {!isLivestream && (
+            <div className="player-extra-controls">
+              <Gauge size={13} className="text-zinc-400" />
+              <label htmlFor="playback-speed" className="sr-only">
+                Tốc độ phát
+              </label>
+              <select
+                id="playback-speed"
+                value={playbackRate}
+                onChange={(e) => setPlaybackRate(Number(e.target.value))}
+              >
+                {PLAYBACK_SPEEDS.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 1 ? 'Bình thường' : `${s}x`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

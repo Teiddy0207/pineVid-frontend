@@ -19,6 +19,9 @@ export interface BackendVideoResponse {
   thumbnail_url: string
   duration: string
   views: number
+  likes_count: number
+  is_liked: boolean
+  is_saved: boolean
   created_at: string
   updated_at: string
 }
@@ -45,7 +48,14 @@ export interface CommentItem {
   user: { id: string; name: string; avatar: string }
   content: string
   parent_id?: string
+  reply_count: number
+  like_count: number
+  is_liked: boolean
   created_at: string
+}
+
+export interface CommentPageResponse extends PageResponse<CommentItem> {
+  total_all_count: number
 }
 
 export const videoApi = {
@@ -83,9 +93,10 @@ export const videoApi = {
       created_at: string
     }>(`/channels/${channelId}`),
 
-  // Personalized "for you" feed (Matrix Factorization + SGD). Falls back to a
-  // trending-by-views ordering server-side when the caller is anonymous or
-  // has no interaction history yet (cold start).
+  // Personalized "for you" feed (Matrix Factorization + SGD). When the
+  // caller has no interaction history yet (cold start), server-side ranking
+  // falls back to trending-by-views, boosted toward categories the user
+  // picked during onboarding (PUT /user/preferences) if any were set.
   getPersonalizedFeed: (page = 1, limit = 12) =>
     apiFetch<PageResponse<RecommendedVideoItem>>(
       `/videos/feed/personalized?page=${page}&limit=${limit}`
@@ -123,13 +134,18 @@ export const videoApi = {
       body: JSON.stringify({ video_id }),
     }),
 
-  getStudioVideos: (page = 1, limit = 10) =>
+  getStudioVideos: (page = 1, limit = 10, query = '') =>
     apiFetch<PageResponse<BackendVideoResponse>>(
-      `/studio/videos?page=${page}&limit=${limit}`
+      `/studio/videos?page=${page}&limit=${limit}${query ? `&q=${encodeURIComponent(query)}` : ''}`
     ),
 
   publishVideo: (id: string) =>
     apiFetch<BackendVideoResponse>(`/studio/videos/${id}/publish`, {
+      method: 'POST',
+    }),
+
+  retryTranscode: (id: string) =>
+    apiFetch<BackendVideoResponse>(`/studio/videos/${id}/retry`, {
       method: 'POST',
     }),
 
@@ -179,8 +195,19 @@ export const videoApi = {
       { method: 'POST' }
     ),
 
+  toggleSave: (id: string) =>
+    apiFetch<{ video_id: string; saved: boolean }>(
+      `/videos/${id}/save`,
+      { method: 'POST' }
+    ),
+
+  getSavedVideos: (page = 1, limit = 12) =>
+    apiFetch<PageResponse<BackendVideoResponse>>(
+      `/user/saved?page=${page}&limit=${limit}`
+    ),
+
   getComments: (id: string, page = 1, limit = 10) =>
-    apiFetch<PageResponse<CommentItem>>(
+    apiFetch<CommentPageResponse>(
       `/videos/${id}/comments?page=${page}&limit=${limit}`
     ),
 
@@ -194,5 +221,11 @@ export const videoApi = {
       method: 'POST',
       body: JSON.stringify({ content, ...(parentId ? { parent_id: parentId } : {}) }),
     }),
+
+  toggleCommentLike: (commentId: string) =>
+    apiFetch<{ comment_id: string; liked: boolean; total_likes: number }>(
+      `/comments/${commentId}/like`,
+      { method: 'POST' }
+    ),
 }
 

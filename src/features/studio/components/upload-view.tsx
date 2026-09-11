@@ -25,26 +25,50 @@ import {
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi } from '@/src/lib/api/video'
 import { uploadImageToMinIO } from '@/src/lib/api/upload'
+import { useToast } from '@/src/components/common/toast-provider'
+
+// Uploads a file to a presigned URL with real byte-level progress, via
+// XMLHttpRequest (fetch() has no upload progress event). Rejects on any
+// non-2xx status or network error instead of swallowing it.
+function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', url)
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve()
+      else reject(new Error(`Upload failed with status ${xhr.status}`))
+    }
+    xhr.onerror = () => reject(new Error('Network error while uploading file'))
+    xhr.send(file)
+  })
+}
 
 export function UploadView() {
   const router = useRouter()
+  const toast = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [progress, setProgress] = useState(0)
   const [uploaded, setUploaded] = useState(false)
-  const [title, setTitle] = useState('The quiet art of making a great film')
-  const [description, setDescription] = useState('A short film about the details that make a story feel alive.')
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Film')
   const [visibility, setVisibility] = useState('public')
   const [thumbnailUrl, setThumbnailUrl] = useState('')
-  const [duration, setDuration] = useState('03:45')
+  const [duration, setDuration] = useState('')
   const [uploadingThumb, setUploadingThumb] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const processSelectedFile = (selected: File) => {
     setFile(selected)
-    setTitle(selected.name.replace(/\.[^/.]+$/, ''))
+    setProgress(0)
+    setUploaded(false)
+    if (!title) setTitle(selected.name.replace(/\.[^/.]+$/, ''))
 
     // Extract exact video duration from selected file
     try {
@@ -69,8 +93,6 @@ export function UploadView() {
     } catch (e) {
       console.error('Failed to extract video duration:', e)
     }
-
-    startSimulatedUpload()
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -96,17 +118,6 @@ export function UploadView() {
     }
   }
 
-  const startSimulatedUpload = () => {
-    setProgress(35)
-    setTimeout(() => {
-      setProgress(85)
-      setTimeout(() => {
-        setProgress(100)
-        setUploaded(true)
-      }, 500)
-    }, 400)
-  }
-
   const handleDropzoneClick = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click()
@@ -114,36 +125,45 @@ export function UploadView() {
   }
 
   const handlePublish = async () => {
+    if (!file) {
+      toast.error('Vui lòng chọn file video trước khi đăng.')
+      return
+    }
+    if (!title.trim()) {
+      toast.error('Vui lòng nhập tiêu đề video.')
+      return
+    }
+
     setLoading(true)
+    setProgress(0)
+    setUploaded(false)
     try {
       const uploadRes = await videoApi.createUploadUrl({
         title,
         description,
         category,
-        file_name: file ? file.name : 'video_file.mp4',
+        file_name: file.name,
         visibility,
         thumbnail_url: thumbnailUrl,
-        duration: duration || '03:45',
+        duration: duration || undefined,
       })
 
-      if (file && uploadRes.upload_url) {
-        const putRes = await fetch(uploadRes.upload_url, {
-          method: 'PUT',
-          body: file,
-          headers: {
-            'Content-Type': file.type || 'application/octet-stream',
-          },
-        }).catch(() => {})
+      if (!uploadRes.upload_url || !uploadRes.video_id) {
+        throw new Error('Server did not return a valid upload target')
       }
 
-      if (uploadRes.video_id) {
-        await videoApi.confirmUpload(uploadRes.video_id).catch(() => {})
-      }
+      await uploadWithProgress(uploadRes.upload_url, file, setProgress)
+      setUploaded(true)
 
+      await videoApi.confirmUpload(uploadRes.video_id)
+
+      toast.success('Đã tải video lên thành công! Đang chuyển đến Video Library...')
       router.push('/videos')
-    } catch (err) {
+    } catch (err: any) {
       console.error('Upload failed:', err)
-      router.push('/videos')
+      toast.error('Tải video lên thất bại. Vui lòng kiểm tra kết nối và thử lại.')
+      // Deliberately stay on this page with the form intact so the user can
+      // retry without re-filling everything or losing the selected file.
     } finally {
       setLoading(false)
     }
@@ -152,16 +172,16 @@ export function UploadView() {
   return (
     <div className="content-view narrow upload-page-view">
       <button className="back-link mb-4" onClick={() => router.push('/videos')}>
-        <ChevronLeft size={16} /> Back to Video Library
+        <ChevronLeft size={16} /> Quay lại Thư viện video
       </button>
 
       <div className="page-intro mb-6">
         <div>
           <div className="eyebrow-badge">
-            <Sparkles size={13} className="text-coral" /> Event-Driven Pipeline
+            <Sparkles size={13} className="text-coral" /> Pipeline hướng sự kiện
           </div>
-          <h1 className="text-2xl font-bold text-white mt-1">Upload New Content</h1>
-          <p className="text-sm text-gray-400">Direct-to-S3 binary transfer with automated NATS FFmpeg multi-bitrate transcoding.</p>
+          <h1 className="text-2xl font-bold text-white mt-1">Tải nội dung mới lên</h1>
+          <p className="text-sm text-gray-400">Truyền dữ liệu trực tiếp lên S3, tự động chuyển mã đa bitrate bằng NATS và FFmpeg.</p>
         </div>
       </div>
 
@@ -175,31 +195,31 @@ export function UploadView() {
 
       {/* Pipeline Status Stepper */}
       <div className="upload-stepper-bar">
-        <div className={`step-item ${progress > 0 ? 'active' : ''}`}>
+        <div className={`step-item ${loading ? 'active' : ''}`}>
           <div className="step-number"><HardDrive size={14} /></div>
-          <span>1. Direct S3 Upload</span>
+          <span>1. Tải trực tiếp lên S3</span>
         </div>
         <div className="step-arrow"><ChevronRight size={14} /></div>
-        <div className={`step-item ${progress >= 85 ? 'active' : ''}`}>
+        <div className={`step-item ${uploaded ? 'active' : ''}`}>
           <div className="step-number"><Zap size={14} /></div>
-          <span>2. NATS JetStream Event</span>
+          <span>2. Sự kiện NATS JetStream</span>
         </div>
         <div className="step-arrow"><ChevronRight size={14} /></div>
         <div className={`step-item ${uploaded ? 'active' : ''}`}>
           <div className="step-number"><Cpu size={14} /></div>
-          <span>3. Worker Transcode</span>
+          <span>3. Worker chuyển mã</span>
         </div>
         <div className="step-arrow"><ChevronRight size={14} /></div>
         <div className={`step-item ${uploaded ? 'completed' : ''}`}>
           <div className="step-number"><ShieldCheck size={14} /></div>
-          <span>4. HLS Stream Ready</span>
+          <span>4. Sẵn sàng HLS Stream</span>
         </div>
       </div>
 
       <div className="upload-layout">
         <div className="upload-main">
           <div
-            className={`dropzone ${progress > 0 ? 'has-file' : ''} ${isDragging ? 'is-dragging' : ''}`}
+            className={`dropzone ${file ? 'has-file' : ''} ${isDragging ? 'is-dragging' : ''}`}
             onClick={handleDropzoneClick}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -209,14 +229,16 @@ export function UploadView() {
               {uploaded ? <Check size={32} className="text-emerald-400" /> : <UploadCloud size={32} />}
             </div>
             <strong>
-              {file ? file.name : 'Drag & drop your video file here'}
+              {file ? file.name : 'Kéo & thả tệp video vào đây'}
             </strong>
             <span>
-              {progress
-                ? `${progress}% uploaded · ${file ? (file.size / (1024 * 1024)).toFixed(1) : '1.2'} MB`
-                : 'Supports MP4, MOV, MKV or WEBM up to 4K resolution.'}
+              {loading
+                ? `${progress}% đã tải lên · ${file ? (file.size / (1024 * 1024)).toFixed(1) : '0'} MB`
+                : file
+                ? `${(file.size / (1024 * 1024)).toFixed(1)} MB · Sẵn sàng — điền thông tin và nhấn Đăng`
+                : 'Hỗ trợ định dạng MP4, MOV, MKV hoặc WEBM lên đến độ phân giải 4K.'}
             </span>
-            {progress > 0 && (
+            {loading && (
               <div className="upload-progress">
                 <i style={{ width: `${progress}%` }} />
               </div>
@@ -231,11 +253,11 @@ export function UploadView() {
               <div className="file-details">
                 <strong className="file-title">{file.name}</strong>
                 <span className="file-meta">
-                  {(file.size / (1024 * 1024)).toFixed(2)} MB · {file.type || 'video/mp4'} · Ready for upload
+                  {(file.size / (1024 * 1024)).toFixed(2)} MB · {file.type || 'video/mp4'} · Sẵn sàng để tải lên
                 </span>
               </div>
               <div className="file-badge">
-                Ready
+                Sẵn sàng
               </div>
             </div>
           )}
@@ -246,8 +268,8 @@ export function UploadView() {
                 <Check size={18} />
               </div>
               <div className="processing-text">
-                <strong>Upload complete & verified in MinIO S3</strong>
-                <small>Your video binary was saved into raw-videos bucket. Transcode Worker will process multi-bitrate HLS streams automatically.</small>
+                <strong>Tải lên hoàn tất & đã xác minh trong MinIO S3</strong>
+                <small>Tệp video của bạn đã được lưu vào bucket raw-videos. Worker chuyển mã sẽ tự động xử lý các luồng HLS đa bitrate.</small>
               </div>
               <StatusTag status="Processing" />
             </div>
@@ -255,20 +277,20 @@ export function UploadView() {
 
           <div className="upload-form-fields">
             <label className="field">
-              <span>Video Title <em className="required-star">*</em></span>
+              <span>Tiêu đề video <em className="required-star">*</em></span>
               <input
                 type="text"
-                placeholder="Give your video a catchy title..."
+                placeholder="Đặt một tiêu đề thu hút cho video của bạn..."
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
 
             <label className="field">
-              <span>Description</span>
+              <span>Mô tả</span>
               <textarea
                 rows={4}
-                placeholder="Tell viewers what your video is about..."
+                placeholder="Cho người xem biết video của bạn nói về điều gì..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -277,7 +299,7 @@ export function UploadView() {
             <div className="field thumbnail-field-wrapper">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-white flex items-center gap-1.5">
-                  <ImageIcon size={16} className="text-coral" /> Video Thumbnail (Ảnh bìa Video)
+                  <ImageIcon size={16} className="text-coral" /> Ảnh bìa video
                 </span>
                 <span className="text-xs text-gray-400 font-normal">Tỉ lệ 16:9 (1280 × 720)</span>
               </div>
@@ -366,33 +388,33 @@ export function UploadView() {
           <div className="side-card">
             <div className="card-header">
               <Video size={16} />
-              <strong>Publishing Settings</strong>
+              <strong>Cài đặt đăng tải</strong>
             </div>
 
             <label className="field">
-              <span><Globe size={14} /> Visibility</span>
+              <span><Globe size={14} /> Quyền riêng tư</span>
               <select value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-                <option value="public">Public (Everyone can watch)</option>
-                <option value="unlisted">Unlisted (Anyone with link)</option>
-                <option value="private">Private (Only you)</option>
+                <option value="public">Công khai (Mọi người đều xem được)</option>
+                <option value="unlisted">Không công khai (Ai có link cũng xem được)</option>
+                <option value="private">Riêng tư (Chỉ mình bạn)</option>
               </select>
             </label>
 
             <label className="field">
-              <span><Tag size={14} /> Category</span>
+              <span><Tag size={14} /> Danh mục</span>
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option>Film</option>
-                <option>Music</option>
-                <option>Travel</option>
-                <option>Science</option>
-                <option>Gaming</option>
-                <option>Lifestyle</option>
+                <option value="Film">Phim</option>
+                <option value="Music">Âm nhạc</option>
+                <option value="Travel">Du lịch</option>
+                <option value="Science">Khoa học</option>
+                <option value="Gaming">Trò chơi</option>
+                <option value="Lifestyle">Phong cách sống</option>
               </select>
             </label>
 
             <label className="check-field">
               <input type="checkbox" defaultChecked />
-              <span><Bell size={13} /> Notify all subscribers</span>
+              <span><Bell size={13} /> Thông báo cho tất cả người theo dõi</span>
             </label>
           </div>
 
@@ -403,11 +425,11 @@ export function UploadView() {
           >
             {loading ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> Publishing...
+                <Loader2 size={16} className="animate-spin" /> Đang đăng...
               </>
             ) : (
               <>
-                Publish Video <ChevronRight size={16} />
+                Đăng video <ChevronRight size={16} />
               </>
             )}
           </button>

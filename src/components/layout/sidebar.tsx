@@ -1,22 +1,35 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Tv, BookOpen, Radio, Library, Upload, Users } from 'lucide-react'
+import { Home, BookOpen, Radio, Library, Upload, Users, ShieldCheck } from 'lucide-react'
+import { authApi } from '@/src/lib/api/auth'
+import { getAuthToken } from '@/src/lib/api/client'
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Discover', icon: Home, isActive: (p: string) => p === '/' },
-  { href: '/live/1', label: 'Live Room', icon: Tv, isActive: (p: string) => p.startsWith('/live/') },
+  { href: '/', label: 'Khám phá', icon: Home, isActive: (p: string) => p === '/' },
   { href: '/vocabulary', label: 'Sổ Từ Vựng EdTech', icon: BookOpen, isActive: (p: string) => p === '/vocabulary' },
-  { href: '/live', label: 'Go Live', icon: Radio, isActive: (p: string) => p === '/live' },
-  { href: '/videos', label: 'Studio Library', icon: Library, isActive: (p: string) => p === '/videos' },
-  { href: '/upload', label: 'Upload', icon: Upload, isActive: (p: string) => p === '/upload' },
-  { href: '/channels', label: 'Channels', icon: Users, isActive: (p: string) => p === '/channels' },
+  { href: '/live', label: 'Phát trực tiếp', icon: Radio, isActive: (p: string) => p === '/live' },
+  { href: '/videos', label: 'Thư viện Studio', icon: Library, isActive: (p: string) => p === '/videos' },
+  { href: '/upload', label: 'Tải lên', icon: Upload, isActive: (p: string) => p === '/upload' },
+  { href: '/channels', label: 'Kênh', icon: Users, isActive: (p: string) => p === '/channels' },
 ]
 
 export function Sidebar() {
   const pathname = usePathname()
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    if (!getAuthToken()) {
+      setIsAdmin(false)
+      return
+    }
+    authApi
+      .getProfile()
+      .then((p) => setIsAdmin(p.role === 'admin'))
+      .catch(() => setIsAdmin(false))
+  }, [pathname])
 
   return (
     <aside className="sidebar">
@@ -27,6 +40,12 @@ export function Sidebar() {
             <span>{label}</span>
           </Link>
         ))}
+        {isAdmin && (
+          <Link href="/pipevidadmin" className={pathname === '/pipevidadmin' ? 'active' : ''}>
+            <ShieldCheck size={18} />
+            <span>Quản trị</span>
+          </Link>
+        )}
       </nav>
     </aside>
   )

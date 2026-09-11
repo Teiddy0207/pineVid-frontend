@@ -140,13 +140,13 @@ export default function VocabularyPage() {
           <Bookmark size={36} className="mx-auto text-zinc-600 mb-1" />
           <h3 className="text-base font-bold text-white">Chưa có từ vựng nào trong sổ</h3>
           <p className="text-xs text-zinc-500 max-w-md mx-auto">
-            Xem các video chuyên mục 教育 (Education), bật phụ đề song ngữ và nhấp trực tiếp vào bất kỳ từ tiếng Anh nào để học và lưu tại đây.
+            Xem các video chuyên mục 教育 (Giáo dục), bật phụ đề song ngữ và nhấp trực tiếp vào bất kỳ từ tiếng Anh nào để học và lưu tại đây.
           </p>
           <Link
             href="/"
             className="inline-block coral-button text-xs px-4 py-2 font-bold rounded-xl mt-2"
           >
-            Khám phá Video Education ngay
+            Khám phá Video Giáo dục ngay
           </Link>
         </div>
       )}
