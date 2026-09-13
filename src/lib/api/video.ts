@@ -18,6 +18,7 @@ export interface BackendVideoResponse {
   hls_url: string
   thumbnail_url: string
   duration: string
+  is_reel: boolean
   views: number
   likes_count: number
   is_liked: boolean
@@ -67,6 +68,31 @@ export const videoApi = {
       ...(q ? { q } : {}),
     })
     return apiFetch<PageResponse<BackendVideoResponse>>(`/videos?${query}`)
+  },
+
+  // Ranks public videos by view count over a recent window ("24h" or "7d")
+  // instead of lifetime total views, so a video getting a real burst of
+  // attention right now can surface ahead of an old one that merely
+  // accumulated more views over time.
+  getTrending: (window: '24h' | '7d' = '24h', page = 1, limit = 10) => {
+    const query = new URLSearchParams({
+      window,
+      page: page.toString(),
+      limit: limit.toString(),
+    })
+    return apiFetch<PageResponse<BackendVideoResponse>>(`/videos/trending?${query}`)
+  },
+
+  // Reels feed — short-form (is_reel=true) videos ranked by the same
+  // recent-window trending mechanism as getTrending, falling back to newest
+  // reels by recency when there's no ranking data yet.
+  getReels: (window: '24h' | '7d' = '7d', page = 1, limit = 10) => {
+    const query = new URLSearchParams({
+      window,
+      page: page.toString(),
+      limit: limit.toString(),
+    })
+    return apiFetch<PageResponse<BackendVideoResponse>>(`/videos/reels?${query}`)
   },
 
   getVideosByCreator: (creatorId: string, page = 1, limit = 20, category = '') => {
@@ -119,6 +145,7 @@ export const videoApi = {
     visibility?: string
     thumbnail_url?: string
     duration?: string
+    is_reel?: boolean
   }) =>
     apiFetch<{ video_id: string; upload_url: string; raw_s3_key: string }>(
       '/studio/upload-url',

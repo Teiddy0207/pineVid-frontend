@@ -94,11 +94,9 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
       }
     } catch (err: any) {
       console.error('[CommentsSection] Create comment error:', err)
-      if (err.message && err.message.includes('401')) {
-        router.push(`/login?next=/watch/${videoId}`)
-      } else {
-        toast.error('Không thể đăng bình luận. Vui lòng thử lại.')
-      }
+      // A real 401 (expired session) is already redirected to /login by
+      // apiFetch itself — this toast only ever shows for other failures.
+      toast.error('Không thể đăng bình luận. Vui lòng thử lại.')
     } finally {
       setSubmitting(false)
     }
@@ -151,11 +149,9 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
       }
     } catch (err: any) {
       console.error('[CommentsSection] Create reply error:', err)
-      if (err.message && err.message.includes('401')) {
-        router.push(`/login?next=/watch/${videoId}`)
-      } else {
-        toast.error('Không thể gửi câu trả lời. Vui lòng thử lại.')
-      }
+      // A real 401 (expired session) is already redirected to /login by
+      // apiFetch itself — this toast only ever shows for other failures.
+      toast.error('Không thể gửi câu trả lời. Vui lòng thử lại.')
     } finally {
       setReplySubmitting(false)
     }

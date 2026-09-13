@@ -1190,8 +1190,9 @@
 
 .cinema-creator-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-radius: 18px; background: rgba(22, 21, 29, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 16px; }
 .creator-details { display: flex; flex-direction: column; gap: 2px; }
-.flix-subscribe-btn { background: linear-gradient(135deg, #ff4757, #ff6f61); color: #ffffff; font-size: 13px; font-weight: 700; padding: 10px 22px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: 0 6px 20px rgba(255, 71, 87, 0.35); transition: all 0.2s ease; }
-.flix-subscribe-btn:hover { transform: scale(1.03); filter: brightness(1.1); }
+.flix-subscribe-btn { background: linear-gradient(135deg, #ff4757, #ff6f61); color: #ffffff; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; padding: 13px 28px; border-radius: 14px; border: 2px solid rgba(255, 71, 87, 0.4); cursor: pointer; box-shadow: 0 8px 26px rgba(255, 71, 87, 0.45); transition: all 0.2s ease; }
+.flix-subscribe-btn:hover { transform: scale(1.04); filter: brightness(1.1); }
+.flix-subscribe-btn:active { transform: scale(0.98); }
 
 .cinema-description-box { padding: 20px 24px; border-radius: 18px; background: rgba(22, 21, 29, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); }
 .cinema-description-box h3 { font-size: 14px; font-weight: 700; color: #ffffff; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
@@ -1575,6 +1576,52 @@
 }
 .player-extra-controls select option { background: #17151d; color: #fff; }
 
+/* Reels feed scroll container: contain scroll chaining (swiping past the
+   first/last item shouldn't scroll the page behind it) and force one snap
+   stop per swipe (a fast flick shouldn't skip past an item). */
+.reels-scroll-container { overscroll-behavior: contain; scroll-snap-stop: always; -webkit-overflow-scrolling: touch; }
+.reels-scroll-container > div { scroll-snap-stop: always; }
+
+/* Reels feed: override Player's default 16:9 boxed layout so it fills the
+   full-height vertical slot instead (reels-view.tsx). */
+.reel-player-wrapper, .reel-player-wrapper .player {
+  height: 100%; width: 100%; aspect-ratio: auto; border-radius: 0; border: 0;
+}
+.reel-player-wrapper .player video { object-fit: cover; }
+
+/* Custom bottom bar for live playback — replaces the native <video controls>
+   seek bar, which shows a misleading time/duration scrubber for a stream
+   that has no fixed length (see player.tsx). */
+.live-control-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0));
+  opacity: 0; transition: opacity .15s;
+}
+.player:hover .live-control-bar, .live-control-bar:focus-within { opacity: 1; }
+.live-control-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 8px; border: 0;
+  background: transparent; color: #fff; flex-shrink: 0;
+  transition: background .15s;
+}
+.live-control-btn:hover { background: rgba(255,255,255,.12); }
+.live-control-track {
+  flex: 1; height: 4px; border-radius: 999px;
+  background: rgba(255,255,255,.18); overflow: hidden;
+}
+.live-control-fill { display: block; width: 100%; height: 100%; background: var(--destructive, #e11d48); }
+.live-control-badge {
+  display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #fff;
+  padding: 3px 8px; border-radius: 999px; background: rgba(225,29,72,.9);
+}
+.live-control-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #fff;
+  animation: pulseDot 1.4s ease-in-out infinite;
+}
+
 .watch-grid.theater-mode { grid-template-columns: 1fr; }
 .watch-grid.theater-mode .cinema-player-wrapper .player { aspect-ratio: auto; height: min(78vh, 720px); }
 .theater-mode-toggle {
@@ -1586,6 +1633,17 @@
 .theater-mode-toggle:hover { background: #000000e0; }
 .autoplay-toggle { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted-foreground); }
 .autoplay-toggle input { accent-color: var(--primary); cursor: pointer; }
+
+/* A heart sent in a live room floats up from the bottom of the player and
+   fades out — one spawned per real heart broadcast (see live-room-view.tsx). */
+.floating-heart {
+  animation: floatingHeartRise 1.5s ease-out forwards;
+}
+@keyframes floatingHeartRise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { transform: translateY(-10px) scale(1); opacity: 1; }
+  100% { transform: translateY(-220px) scale(1.1); opacity: 0; }
+}
 
 
 

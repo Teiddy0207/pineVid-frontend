@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
@@ -67,6 +67,8 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
   const [copied, setCopied] = useState(false)
   const [subscribed, setSubscribed] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
+  const [floatingHearts, setFloatingHearts] = useState<number[]>([])
+  const heartIdRef = useRef(0)
 
   useEffect(() => {
     if (!id) return
@@ -116,15 +118,39 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
   const creatorName = streamItem?.streamer?.name || 'Streamer Chính Thức'
   const creatorAvatar = creatorName.slice(0, 2).toUpperCase()
 
+  // A heart flying up from the player, kept for ~1.5s then removed.
+  const spawnFloatingHeart = useCallback(() => {
+    const heartId = ++heartIdRef.current
+    setFloatingHearts((prev) => [...prev, heartId])
+    setTimeout(() => {
+      setFloatingHearts((prev) => prev.filter((h) => h !== heartId))
+    }, 1500)
+  }, [])
+
+  // Fired for every heart broadcast in the room's SSE channel — from other
+  // viewers as well as the echo of this viewer's own click — so the count
+  // and animation stay in sync for everyone, not just whoever clicked.
+  const handleHeartBroadcast = useCallback((totalHearts: number) => {
+    setHeartCount(totalHearts)
+    setHearted(true)
+    spawnFloatingHeart()
+  }, [spawnFloatingHeart])
+
   const handleHeart = () => {
     if (!streamItem?.id) return
-    setHearted(true)
     setHearting(true)
     setTimeout(() => setHearting(false), 500)
 
+    // Update immediately from this request's own response — don't rely
+    // solely on the room SSE broadcast (handleHeartBroadcast) for the
+    // sender's own feedback, in case that connection is slow/down.
     livestreamApi
       .heartStream(streamItem.id)
-      .then((res) => setHeartCount(res.total_hearts))
+      .then((res) => {
+        setHeartCount(res.total_hearts)
+        setHearted(true)
+        spawnFloatingHeart()
+      })
       .catch((err) => console.error('[LiveRoomView] Failed to send heart:', err))
   }
 
@@ -211,7 +237,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
       <div className="watch-grid">
         <div className="watch-main-col">
           {/* Cinema Live Player Wrapper */}
-          <div className="cinema-player-wrapper live-player-glow">
+          <div className="cinema-player-wrapper live-player-glow relative">
             <Player
               item={{
                 ...streamItem,
@@ -219,6 +245,19 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
               }}
               hlsUrl={streamItem.hls_url || streamItem.hlsUrl}
             />
+            {/* Floating hearts — one per real heart broadcast in the room,
+                from any viewer, not just this tab's own clicks. */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {floatingHearts.map((heartId, i) => (
+                <Heart
+                  key={heartId}
+                  size={28}
+                  fill="currentColor"
+                  className="floating-heart text-rose-500 absolute bottom-4"
+                  style={{ right: `${12 + (i % 5) * 14}%` }}
+                />
+              ))}
+            </div>
           </div>
 
           {/* Title & Live Metadata Card */}
@@ -288,6 +327,12 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
               eyebrow="Đang diễn ra"
               title="Các kênh đang live khác"
             />
+            {otherStreams.length === 0 ? (
+              <div className="mt-4 p-6 rounded-xl bg-zinc-900/40 border border-white/10 text-center flex flex-col items-center gap-2">
+                <Radio size={22} className="text-zinc-500" />
+                <p className="text-xs text-zinc-400">Hiện không có kênh nào khác đang live.</p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               {otherStreams.map((s) => (
                 <div
@@ -314,13 +359,18 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
                 </div>
               ))}
             </div>
+            )}
           </section>
         </div>
 
         {/* Sidebar: Fixed Live Chat Panel */}
         <aside className="watch-sidebar">
           <div className="watch-chat-col h-full">
-            <ChatPanel streamId={streamItem.id} viewersCount={streamItem.viewers_count || 0} />
+            <ChatPanel
+              streamId={streamItem.id}
+              viewersCount={streamItem.viewers_count || 0}
+              onHeartBroadcast={handleHeartBroadcast}
+            />
           </div>
         </aside>
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Users, Radio } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
@@ -15,8 +15,8 @@ export function ChannelsView() {
   const [channelList, setChannelList] = useState<ChannelItem[]>([])
   const categories = ['All', 'Gaming', 'Science', 'Music', 'Travel', 'Film', 'Lifestyle']
 
-  useEffect(() => {
-    livestreamApi
+  const fetchChannels = useCallback(() => {
+    return livestreamApi
       .getActiveStreams(1, 20)
       .then((res) => {
         if (res.data && res.data.length > 0) {
@@ -35,10 +35,21 @@ export function ChannelsView() {
           })
 
           setChannelList(fetchedChannels)
+        } else {
+          setChannelList([])
         }
       })
       .catch((err) => console.error('Failed to load active channels from DB:', err))
   }, [])
+
+  useEffect(() => {
+    fetchChannels()
+    // The empty-state copy on this page promises the list updates on its
+    // own once a streamer goes live — make that actually true instead of
+    // requiring a manual refresh.
+    const interval = setInterval(fetchChannels, 20000)
+    return () => clearInterval(interval)
+  }, [fetchChannels])
 
   const filteredChannels = selectedCategory === 'All' 
     ? channelList 

@@ -51,6 +51,7 @@ export function HomeView() {
 
   const [videoItems, setVideoItems] = useState<VideoItem[]>([])
   const [liveStreamItems, setLiveStreamItems] = useState<VideoItem[]>([])
+  const [trendingItems, setTrendingItems] = useState<VideoItem[]>([])
   const [searchResults, setSearchResults] = useState<VideoItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -58,6 +59,37 @@ export function HomeView() {
   const [hasMore, setHasMore] = useState(true)
 
   const sentinelRef = useRef<HTMLDivElement>(null)
+
+  // Fetches just the live-streams strip — split out from the main feed
+  // effect so it can also be polled on its own cadence (see below) without
+  // re-triggering the video feed/search loading state.
+  const fetchLiveStreams = useCallback(() => {
+    return livestreamApi
+      .getActiveStreams(1, 10)
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const mapped: VideoItem[] = res.data.map((item) => ({
+            id: item.id,
+            title: item.title || 'Buổi phát trực tiếp',
+            creator: item.streamer?.name || 'Người phát trực tiếp',
+            avatar: item.streamer?.name ? item.streamer.name.slice(0, 2).toUpperCase() : 'SP',
+            avatarUrl: item.streamer?.avatar || '',
+            image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
+            views: formatViews(item.viewers_count),
+            time: 'Đang phát trực tiếp',
+            duration: 'Trực tiếp',
+            category: item.category || 'Tổng hợp',
+            live: item.is_live,
+            viewers: formatViews(item.viewers_count),
+            hls_url: item.hls_url,
+          }))
+          setLiveStreamItems(mapped)
+        } else {
+          setLiveStreamItems([])
+        }
+      })
+      .catch((err) => console.error('Failed to load backend streams:', err))
+  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -96,35 +128,33 @@ export function HomeView() {
       })
       .catch((err) => console.error('Failed to load feed:', err))
 
-    // Fetch Live Streams from Backend DB
-    const fetchStreams = livestreamApi
-      .getActiveStreams(1, 10)
-      .then((res) => {
-        if (res.data && res.data.length > 0) {
-          const mapped: VideoItem[] = res.data.map((item) => ({
-            id: item.id,
-            title: item.title || 'Buổi phát trực tiếp',
-            creator: item.streamer?.name || 'Người phát trực tiếp',
-            avatar: item.streamer?.name ? item.streamer.name.slice(0, 2).toUpperCase() : 'SP',
-            avatarUrl: item.streamer?.avatar || '',
-            image: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
-            views: formatViews(item.viewers_count),
-            time: 'Đang phát trực tiếp',
-            duration: 'Trực tiếp',
-            category: item.category || 'Tổng hợp',
-            live: item.is_live,
-            viewers: formatViews(item.viewers_count),
-            hls_url: item.hls_url,
-          }))
-          setLiveStreamItems(mapped)
-        } else {
-          setLiveStreamItems([])
-        }
-      })
-      .catch((err) => console.error('Failed to load backend streams:', err))
+    const fetchStreams = fetchLiveStreams()
 
     Promise.allSettled([fetchVideos, fetchStreams]).finally(() => setLoading(false))
   }, [searchQuery, activeCategory])
+
+  // Only needed to fill the "nobody's live" slot, so fetch it once no live
+  // streams came back — not on every load, and not duplicating the main
+  // feed's own request.
+  useEffect(() => {
+    if (loading || liveStreamItems.length > 0) return
+    videoApi
+      .getTrending('24h', 1, 4)
+      .then((res) => {
+        if (res && res.data) setTrendingItems(res.data.map(toVideoItem))
+      })
+      .catch((err) => console.error('Failed to load trending videos:', err))
+  }, [loading, liveStreamItems.length])
+
+  // Polls the live-streams list on its own cadence so "Kênh đang trực tiếp"
+  // reflects streamers going live/offline while someone is browsing, instead
+  // of only updating on a full page reload.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchLiveStreams()
+    }, 20000)
+    return () => clearInterval(interval)
+  }, [])
 
   const loadMoreFeed = useCallback(() => {
     if (loadingMore || !hasMore || searchQuery.trim()) return
@@ -285,34 +315,60 @@ export function HomeView() {
           ) : null}
 
           <section className="mt-6">
-            <SectionTitle
-              eyebrow="Đang diễn ra"
-              title="Kênh đang trực tiếp"
-              action="Xem tất cả"
-              onActionClick={() => router.push('/channels')}
-            />
             {loading ? (
-              <SkeletonGrid count={4} className="live-grid" />
+              <>
+                <SectionTitle eyebrow="Đang diễn ra" title="Kênh đang trực tiếp" />
+                <SkeletonGrid count={4} className="live-grid" />
+              </>
             ) : liveStreamItems.length > 0 ? (
-              <div className="live-grid">
-                {liveStreamItems.map((item) => (
-                  <VideoCard key={item.id} item={item} onClick={() => handleWatchLive(item.id)} />
-                ))}
-              </div>
+              <>
+                <SectionTitle
+                  eyebrow="Đang diễn ra"
+                  title="Kênh đang trực tiếp"
+                  action="Xem tất cả"
+                  onActionClick={() => router.push('/channels')}
+                />
+                <div className="live-grid">
+                  {liveStreamItems.map((item) => (
+                    <VideoCard key={item.id} item={item} onClick={() => handleWatchLive(item.id)} />
+                  ))}
+                </div>
+              </>
+            ) : trendingItems.length > 0 ? (
+              // Nobody's live right now — instead of a dead empty box, fill
+              // this slot with videos genuinely ranked by real view count in
+              // the last 24h (GET /videos/trending), not just a preview of
+              // the main feed below.
+              <>
+                <SectionTitle
+                  eyebrow="Nổi bật hôm nay"
+                  title="Xem nhiều nhất trong 24 giờ qua"
+                  action="Bật livestream"
+                  onActionClick={() => router.push('/live')}
+                />
+                <div className="live-grid">
+                  {trendingItems.map((item) => (
+                    <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />
+                  ))}
+                </div>
+              </>
             ) : (
-              <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
-                <Radio size={36} className="text-zinc-500 mb-3 animate-pulse" />
-                <h3 className="text-white font-semibold mb-1 text-sm">Chưa có luồng livestream nào đang phát</h3>
-                <p className="text-xs text-zinc-400 max-w-sm mb-4">
-                  Hãy trở thành người đầu tiên phát sóng! Bạn có thể bật OBS Studio hoặc dùng Studio Go Live để kết nối.
-                </p>
-                <button
-                  onClick={() => router.push('/live')}
-                  className="coral-button px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
-                >
-                  Bật Livestream Ngay
-                </button>
-              </div>
+              <>
+                <SectionTitle eyebrow="Đang diễn ra" title="Kênh đang trực tiếp" />
+                <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
+                  <Radio size={36} className="text-zinc-500 mb-3 animate-pulse" />
+                  <h3 className="text-white font-semibold mb-1 text-sm">Chưa có luồng livestream nào đang phát</h3>
+                  <p className="text-xs text-zinc-400 max-w-sm mb-4">
+                    Hãy trở thành người đầu tiên phát sóng! Bạn có thể bật OBS Studio hoặc dùng Studio Go Live để kết nối.
+                  </p>
+                  <button
+                    onClick={() => router.push('/live')}
+                    className="coral-button px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
+                  >
+                    Bật Livestream Ngay
+                  </button>
+                </div>
+              </>
             )}
           </section>
 

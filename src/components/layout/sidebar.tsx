@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, BookOpen, Radio, Library, Upload, Users, ShieldCheck } from 'lucide-react'
+import { Home, BookOpen, Radio, Library, Upload, Users, ShieldCheck, Clapperboard } from 'lucide-react'
 import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
 
 const NAV_ITEMS = [
   { href: '/', label: 'Khám phá', icon: Home, isActive: (p: string) => p === '/' },
+  { href: '/reels', label: 'Reels', icon: Clapperboard, isActive: (p: string) => p === '/reels' },
   { href: '/vocabulary', label: 'Sổ Từ Vựng EdTech', icon: BookOpen, isActive: (p: string) => p === '/vocabulary' },
   { href: '/live', label: 'Phát trực tiếp', icon: Radio, isActive: (p: string) => p === '/live' },
   { href: '/videos', label: 'Thư viện Studio', icon: Library, isActive: (p: string) => p === '/videos' },

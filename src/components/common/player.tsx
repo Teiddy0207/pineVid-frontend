@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Hls from 'hls.js'
-import { Radio, Play, RefreshCw, Film, AlertCircle, Gauge, Loader2 } from 'lucide-react'
+import { Radio, Play, Pause, RefreshCw, Film, Gauge, Loader2, Volume2, VolumeX, Maximize } from 'lucide-react'
 import { config } from '@/src/lib/config'
 
 interface PlayerProps {
@@ -10,6 +10,12 @@ interface PlayerProps {
   hlsUrl?: string
   poster?: string
   isLive?: boolean
+  muted?: boolean
+  loop?: boolean
+  // Force-hides the native <video> control bar regardless of isLivestream —
+  // used by the Reels feed, where a seek scrubber doesn't belong and its
+  // touch target can swallow vertical swipe gestures on mobile.
+  hideNativeControls?: boolean
   onTimeUpdate?: (currentTimeSec: number) => void
   onEnded?: () => void
 }
@@ -17,13 +23,15 @@ interface PlayerProps {
 const SAMPLE_HLS_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 const PLAYBACK_SPEEDS = [0.5, 1, 1.25, 1.5, 2]
 
-export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: PlayerProps) {
+export function Player({ item, hlsUrl, poster, isLive, muted, loop, hideNativeControls, onTimeUpdate, onEnded }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [streamError, setStreamError] = useState<boolean>(false)
   const [activeSrc, setActiveSrc] = useState<string>('')
   const [isPlayingDemo, setIsPlayingDemo] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const [isBuffering, setIsBuffering] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [isMuted, setIsMuted] = useState(false)
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = playbackRate
@@ -42,10 +50,6 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
       }
     }
 
-    if (!src && isLivestream) {
-      src = `${config.srsUrl}/live/sk_live_8h2k_92md_71px.m3u8`
-    }
-
     if (!src) {
       src = SAMPLE_HLS_STREAM
     }
@@ -61,6 +65,7 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
     if (!video || !activeSrc) return
 
     let hlsInstance: Hls | null = null
+    if (muted !== undefined) video.muted = muted
 
     if (Hls.isSupported() && activeSrc.includes('.m3u8')) {
       hlsInstance = new Hls({
@@ -102,7 +107,7 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
         }
       }
     }
-  }, [activeSrc, isPlayingDemo])
+  }, [activeSrc, isPlayingDemo, muted])
 
   useEffect(() => {
     const video = videoRef.current
@@ -110,12 +115,18 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
 
     const handleWaiting = () => setIsBuffering(true)
     const handleReady = () => setIsBuffering(false)
+    const handlePlay = () => setIsPlaying(true)
+    const handlePause = () => setIsPlaying(false)
+    const handleVolumeChange = () => setIsMuted(video.muted)
 
     video.addEventListener('waiting', handleWaiting)
     video.addEventListener('seeking', handleWaiting)
     video.addEventListener('playing', handleReady)
     video.addEventListener('seeked', handleReady)
     video.addEventListener('canplay', handleReady)
+    video.addEventListener('play', handlePlay)
+    video.addEventListener('pause', handlePause)
+    video.addEventListener('volumechange', handleVolumeChange)
 
     return () => {
       video.removeEventListener('waiting', handleWaiting)
@@ -123,8 +134,31 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
       video.removeEventListener('playing', handleReady)
       video.removeEventListener('seeked', handleReady)
       video.removeEventListener('canplay', handleReady)
+      video.removeEventListener('play', handlePlay)
+      video.removeEventListener('pause', handlePause)
+      video.removeEventListener('volumechange', handleVolumeChange)
     }
   }, [streamError])
+
+  const togglePlay = () => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) video.play().catch(() => {})
+    else video.pause()
+  }
+
+  const toggleMute = () => {
+    const video = videoRef.current
+    if (!video) return
+    video.muted = !video.muted
+  }
+
+  const toggleFullscreen = () => {
+    const video = videoRef.current
+    if (!video) return
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    else video.requestFullscreen().catch(() => {})
+  }
 
   const handlePlayDemoStream = () => {
     setIsPlayingDemo(true)
@@ -213,17 +247,60 @@ export function Player({ item, hlsUrl, poster, isLive, onTimeUpdate, onEnded }: 
         <>
           <video
             ref={videoRef}
-            controls
+            controls={!isLivestream && !hideNativeControls}
             playsInline
+            loop={loop}
             crossOrigin="anonymous"
             poster={poster || item?.image || item?.thumbnail_url}
             onTimeUpdate={(e) => onTimeUpdate?.(e.currentTarget.currentTime)}
             onEnded={() => !isLivestream && onEnded?.()}
+            onClick={isLivestream ? togglePlay : undefined}
             className="w-full h-full object-cover"
           />
           {isBuffering && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10">
               <Loader2 size={40} className="text-white/90 animate-spin" />
+            </div>
+          )}
+          {isLivestream && (
+            <div className="live-control-bar">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+                className="live-control-btn"
+              >
+                {isPlaying ? <Pause size={16} /> : <Play size={16} fill="currentColor" />}
+              </button>
+
+              {/* Full solid red bar + pulsing LIVE label — replaces a seek bar
+                  entirely, since a live edge has no meaningful duration to
+                  scrub through (unlike the native browser controls this
+                  replaces, which showed a misleading VOD-style time/duration
+                  scrubber sized to the HLS DVR window). */}
+              <div className="live-control-track" aria-hidden="true">
+                <span className="live-control-fill" />
+              </div>
+              <span className="live-control-badge">
+                <i className="live-control-dot" /> LIVE
+              </span>
+
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                className="live-control-btn"
+              >
+                {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label="Toàn màn hình"
+                className="live-control-btn"
+              >
+                <Maximize size={16} />
+              </button>
             </div>
           )}
           {!isLivestream && (

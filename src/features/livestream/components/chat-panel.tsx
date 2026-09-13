@@ -15,15 +15,22 @@ interface ChatMessageItem {
 interface ChatPanelProps {
   streamId?: string
   viewersCount?: number
+  // Called whenever the room's chat channel broadcasts a heart event — from
+  // ANY viewer, including this one's own click echoed back. Lets a parent
+  // (the video player view) show a floating-heart animation for every heart
+  // sent in the room, not just the ones this tab itself triggered.
+  onHeartBroadcast?: (totalHearts: number) => void
 }
 
-export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) {
+export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }: ChatPanelProps) {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<ChatMessageItem[]>([])
   const [heartCount, setHeartCount] = useState(0)
   const [hearting, setHearting] = useState(false)
 
-  // Real-time SSE Connection to Live Chat Room
+  // Real-time SSE Connection to Live Chat Room — carries both regular chat
+  // messages (type: "chat") and heart reactions (type: "heart", with the
+  // room's authoritative running total in `value`) from every viewer.
   useEffect(() => {
     if (!streamId) return
 
@@ -33,7 +40,15 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data)
-        if (data && data.text) {
+        if (!data) return
+
+        if (data.type === 'heart') {
+          setHeartCount(data.value || 0)
+          onHeartBroadcast?.(data.value || 0)
+          return
+        }
+
+        if (data.text) {
           setMessages((prev) => [
             ...prev,
             { text: data.text, user: data.user?.name || 'Khách', avatar: data.user?.avatar || 'U' },
@@ -51,7 +66,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0 }: ChatPanelProps) 
     return () => {
       eventSource.close()
     }
-  }, [streamId])
+  }, [streamId, onHeartBroadcast])
 
   const handleSendHeart = () => {
     setHearting(true)

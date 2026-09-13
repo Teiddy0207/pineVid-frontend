@@ -18,6 +18,7 @@ import {
   Plane,
   Clapperboard,
   Coffee,
+  Rows3,
 } from 'lucide-react'
 import Cropper from 'react-easy-crop'
 import { Avatar } from '@/src/components/common/avatar'
@@ -204,9 +205,18 @@ export function ViewerProfile() {
           <h1>{username}</h1>
           <p>@{email.split('@')[0]} · {profile?.created_at ? `Đã tham gia ${new Date(profile.created_at).toLocaleDateString()}` : 'Đã tham gia tháng 8 năm 2026'}</p>
         </div>
-        <button className="outline-small profile-edit-btn" onClick={handleOpenEdit}>
-          <Edit3 size={14} /> Chỉnh sửa hồ sơ
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            className="outline-small profile-edit-btn"
+            onClick={() => profile && router.push(`/channels/${profile.id}`)}
+            disabled={!profile}
+          >
+            <Rows3 size={14} /> Xem trang cá nhân
+          </button>
+          <button className="outline-small profile-edit-btn" onClick={handleOpenEdit}>
+            <Edit3 size={14} /> Chỉnh sửa hồ sơ
+          </button>
+        </div>
       </div>
 
       {/* Edit Profile Modal */}

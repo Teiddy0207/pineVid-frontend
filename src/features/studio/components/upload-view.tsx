@@ -24,28 +24,8 @@ import {
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi } from '@/src/lib/api/video'
-import { uploadImageToMinIO } from '@/src/lib/api/upload'
+import { uploadImageToMinIO, uploadFileWithProgress } from '@/src/lib/api/upload'
 import { useToast } from '@/src/components/common/toast-provider'
-
-// Uploads a file to a presigned URL with real byte-level progress, via
-// XMLHttpRequest (fetch() has no upload progress event). Rejects on any
-// non-2xx status or network error instead of swallowing it.
-function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('PUT', url)
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve()
-      else reject(new Error(`Upload failed with status ${xhr.status}`))
-    }
-    xhr.onerror = () => reject(new Error('Network error while uploading file'))
-    xhr.send(file)
-  })
-}
 
 export function UploadView() {
   const router = useRouter()
@@ -152,7 +132,7 @@ export function UploadView() {
         throw new Error('Server did not return a valid upload target')
       }
 
-      await uploadWithProgress(uploadRes.upload_url, file, setProgress)
+      await uploadFileWithProgress(uploadRes.upload_url, file, setProgress)
       setUploaded(true)
 
       await videoApi.confirmUpload(uploadRes.video_id)
