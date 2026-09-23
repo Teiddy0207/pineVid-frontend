@@ -47,10 +47,11 @@ export const livestreamApi = {
       body: JSON.stringify(data),
     }),
 
-  sendChatMessage: (id: string, username: string, text: string, avatar = 'U') =>
+  // Requires login; the backend attaches the sender's account name/avatar.
+  sendChatMessage: (id: string, text: string) =>
     apiFetch<{ success: boolean }>(`/live/streams/${id}/chat`, {
       method: 'POST',
-      body: JSON.stringify({ username, avatar, text }),
+      body: JSON.stringify({ text }),
     }),
 
   // Sends a real heart/reaction to the stream. Backend increments a running

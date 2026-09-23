@@ -33,7 +33,7 @@ export function NotificationsView() {
       return
     }
     setLoading(true)
-    fetchNotifications(token, p, PAGE_SIZE)
+    fetchNotifications(p, PAGE_SIZE)
       .then((res) => {
         setNotifications(res.data || [])
         setTotalPages(res.pagination?.total_pages || 1)
@@ -56,7 +56,7 @@ export function NotificationsView() {
     if (!token) return
     setMarkingAll(true)
     try {
-      await markAllNotificationsAsRead(token)
+      await markAllNotificationsAsRead()
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
       setUnreadCount(0)
       toast.success('Đã đánh dấu tất cả là đã đọc.')
@@ -72,7 +72,7 @@ export function NotificationsView() {
     const token = getAuthToken()
     if (token && !n.is_read) {
       try {
-        await markNotificationAsRead(token, n.id)
+        await markNotificationAsRead(n.id)
         setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item)))
         setUnreadCount((prev) => Math.max(0, prev - 1))
       } catch (err) {

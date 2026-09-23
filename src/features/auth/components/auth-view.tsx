@@ -34,7 +34,12 @@ export function AuthView() {
         localStorage.setItem('userEmail', email)
       }
 
-      const dest = role === 'streamer' ? '/dashboard' : '/'
+      // Return to the page that sent us here (apiFetch appends ?next= when a
+      // session expires). Only same-site paths are honoured — "//evil.com"
+      // or absolute URLs would turn this into an open redirect.
+      const next = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null
+      const dest = safeNext || (role === 'streamer' ? '/dashboard' : '/')
       if (signup) {
         router.push(`/onboarding/categories?next=${encodeURIComponent(dest)}`)
       } else {

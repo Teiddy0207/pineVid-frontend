@@ -1,4 +1,4 @@
-import { apiFetch, getAuthToken } from './client'
+import { apiFetch, clearSession, saveSession, type AuthTokens } from './client'
 
 export interface UserProfile {
   id: string
@@ -9,25 +9,11 @@ export interface UserProfile {
   created_at: string
 }
 
-export interface AuthToken {
-  token: string
-}
+export type AuthToken = AuthTokens
 
 let cachedProfile: UserProfile | null = null
 let profilePromise: Promise<UserProfile> | null = null
 
-function setCookieToken(token: string) {
-  if (typeof document !== 'undefined') {
-    // Save to Cookie (7 days expiry, SameSite Lax)
-    document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=Lax`
-  }
-}
-
-function removeCookieToken() {
-  if (typeof document !== 'undefined') {
-    document.cookie = 'token=; path=/; max-age=0; SameSite=Lax'
-  }
-}
 
 export const authApi = {
   register: (data: { username: string; email: string; password: string }) =>
@@ -51,10 +37,7 @@ export const authApi = {
       body: JSON.stringify(data),
     })
     if (res.token) {
-      setCookieToken(res.token)
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('token', res.token)
-      }
+      saveSession(res)
     }
     return res
   },
@@ -137,9 +120,17 @@ export const authApi = {
   logout: () => {
     cachedProfile = null
     profilePromise = null
-    removeCookieToken()
+    // Revoke the refresh token server-side (best-effort, fire-and-forget) so
+    // a copy of it left in this browser can't be used to mint new sessions.
+    const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null
+    if (refreshToken) {
+      apiFetch('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      }).catch(() => {})
+    }
+    clearSession()
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('token')
       localStorage.removeItem('user_profile')
     }
   },

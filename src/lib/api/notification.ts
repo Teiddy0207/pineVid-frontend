@@ -1,10 +1,10 @@
-import { API_BASE_URL } from '../config';
+import { apiFetch } from './client';
 
 export interface NotificationItem {
   id: string;
   user_id: string;
   sender: { id: string; name: string; avatar: string };
-  type: 'live_start' | 'new_video';
+  type: 'live_start' | 'new_video' | 'new_post';
   title: string;
   message: string;
   target_url: string;
@@ -23,38 +23,20 @@ export interface NotificationListResponse {
   unread_count: number;
 }
 
-export async function fetchNotifications(token: string, page = 1, limit = 10): Promise<NotificationListResponse> {
-  const res = await fetch(`${API_BASE_URL}/v1/notifications?page=${page}&limit=${limit}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error('Failed to fetch notifications');
-  }
-
-  return res.json();
+// All three go through apiFetch so an expired access token is refreshed
+// transparently like every other API call.
+export async function fetchNotifications(page = 1, limit = 10): Promise<NotificationListResponse> {
+  return apiFetch<NotificationListResponse>(`/notifications?page=${page}&limit=${limit}`);
 }
 
-export async function markNotificationAsRead(token: string, id: string): Promise<boolean> {
-  const res = await fetch(`${API_BASE_URL}/v1/notifications/${id}/read`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return res.ok;
+export async function markNotificationAsRead(id: string): Promise<boolean> {
+  return apiFetch(`/notifications/${id}/read`, { method: 'POST' })
+    .then(() => true)
+    .catch(() => false);
 }
 
-export async function markAllNotificationsAsRead(token: string): Promise<boolean> {
-  const res = await fetch(`${API_BASE_URL}/v1/notifications/read-all`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  return res.ok;
+export async function markAllNotificationsAsRead(): Promise<boolean> {
+  return apiFetch('/notifications/read-all', { method: 'POST' })
+    .then(() => true)
+    .catch(() => false);
 }

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { MoreHorizontal, Send, Heart } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { livestreamApi } from '@/src/lib/api/livestream'
-import { config } from '@/src/lib/config'
+import { getAuthToken, openEventStream } from '@/src/lib/api/client'
 
 interface ChatMessageItem {
   text: string
@@ -27,6 +27,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
   const [messages, setMessages] = useState<ChatMessageItem[]>([])
   const [heartCount, setHeartCount] = useState(0)
   const [hearting, setHearting] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
 
   // Real-time SSE Connection to Live Chat Room — carries both regular chat
   // messages (type: "chat") and heart reactions (type: "heart", with the
@@ -34,38 +35,29 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
   useEffect(() => {
     if (!streamId) return
 
-    const baseUrl = config.apiUrl
-    const eventSource = new EventSource(`${baseUrl}/events/chat/${streamId}`)
+    return openEventStream(`/events/chat/${streamId}`, {
+      onMessage: (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          if (!data) return
 
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (!data) return
+          if (data.type === 'heart') {
+            setHeartCount(data.value || 0)
+            onHeartBroadcast?.(data.value || 0)
+            return
+          }
 
-        if (data.type === 'heart') {
-          setHeartCount(data.value || 0)
-          onHeartBroadcast?.(data.value || 0)
-          return
+          if (data.text) {
+            setMessages((prev) => [
+              ...prev,
+              { text: data.text, user: data.user?.name || 'Khách', avatar: data.user?.avatar || 'U' },
+            ])
+          }
+        } catch (err) {
+          // SSE ping comment or heartbeat
         }
-
-        if (data.text) {
-          setMessages((prev) => [
-            ...prev,
-            { text: data.text, user: data.user?.name || 'Khách', avatar: data.user?.avatar || 'U' },
-          ])
-        }
-      } catch (err) {
-        // SSE ping comment or heartbeat
-      }
-    }
-
-    eventSource.onerror = (err) => {
-      // Automatic fallback/reconnect handling by browser EventSource
-    }
-
-    return () => {
-      eventSource.close()
-    }
+      },
+    })
   }, [streamId, onHeartBroadcast])
 
   const handleSendHeart = () => {
@@ -83,17 +75,23 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
     e.preventDefault()
     if (!message.trim()) return
 
+    if (!getAuthToken()) {
+      setSendError('Đăng nhập để tham gia trò chuyện.')
+      return
+    }
+
     const text = message.trim()
     setMessage('')
+    setSendError(null)
 
-    // Add local optimistic message
-    setMessages((prev) => [...prev, { text, user: 'You', avatar: 'U' }])
-
-    // Send to Backend Chat Broadcast Hub
+    // No optimistic copy: the hub echoes every message (ours included) back
+    // over SSE with the sender's real account name, so adding one locally
+    // would show it twice.
     try {
-      await livestreamApi.sendChatMessage(streamId, 'You', text, 'U')
-    } catch (err) {
-      console.warn('Failed to broadcast chat message to backend hub:', err)
+      await livestreamApi.sendChatMessage(streamId, text)
+    } catch (err: any) {
+      setMessage(text)
+      setSendError(err?.message?.includes('too many') ? 'Bạn gửi quá nhanh, hãy chờ một chút.' : 'Không gửi được tin nhắn, thử lại nhé.')
     }
   }
 
@@ -142,12 +140,14 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
 
       {/* Footer Form & Heart Button */}
       <div className="chat-footer p-3 border-t border-white/10 bg-zinc-900/40">
+        {sendError && <p className="text-[11px] text-rose-400 mb-2">{sendError}</p>}
         <form className="chat-form flex items-center gap-2" onSubmit={handleSubmitMessage}>
           <input
             className="flex-1 bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-coral transition-colors"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Nhập tin nhắn trong chat trực tiếp..."
+            maxLength={500}
           />
           <button
             aria-label="Gửi tin nhắn"

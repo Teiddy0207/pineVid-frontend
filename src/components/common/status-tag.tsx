@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckCircle2, Loader2, AlertCircle, Clock } from 'lucide-react'
+import { CheckCircle2, Loader2, AlertCircle, Clock, Ban } from 'lucide-react'
 
 export function StatusTag({ status }: { status: string }) {
   const normalized = (status || '').toLowerCase()
@@ -31,6 +31,18 @@ export function StatusTag({ status }: { status: string }) {
       >
         <AlertCircle size={13} className="badge-icon" />
         <span>Thất bại</span>
+      </span>
+    )
+  }
+
+  if (normalized === 'banned') {
+    return (
+      <span
+        className="status-badge badge-failed"
+        title="Video đã bị quản trị viên gỡ do vi phạm tiêu chuẩn cộng đồng. Chỉ bạn còn thấy video này."
+      >
+        <Ban size={13} className="badge-icon" />
+        <span>Bị gỡ</span>
       </span>
     )
   }

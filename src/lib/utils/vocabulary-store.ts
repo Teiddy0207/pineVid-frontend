@@ -1,5 +1,4 @@
-import { API_BASE_URL } from '../config';
-import { getAuthToken } from '../api/client';
+import { apiFetch, getAuthToken } from '../api/client';
 
 export interface SavedWord {
   id: string;
@@ -19,11 +18,8 @@ export async function fetchSavedWordsAsync(): Promise<SavedWord[]> {
   const token = getAuthToken();
   if (token) {
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/vocabulary`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const json = await res.json();
+      const json = await apiFetch<{ data: any[] }>('/vocabulary');
+      {
         if (json && json.data) {
           const mapped: SavedWord[] = json.data.map((item: any) => ({
             id: item.id,
@@ -64,12 +60,8 @@ export async function saveWordAsync(wordItem: Omit<SavedWord, 'id' | 'savedAt'>)
   const token = getAuthToken();
   if (token) {
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/vocabulary`, {
+      const json = await apiFetch<{ data: any }>('/vocabulary', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           word: wordItem.word,
           ipa: wordItem.ipa,
@@ -80,8 +72,7 @@ export async function saveWordAsync(wordItem: Omit<SavedWord, 'id' | 'savedAt'>)
           video_title: wordItem.videoTitle || '',
         }),
       });
-      if (res.ok) {
-        const json = await res.json();
+      {
         if (json && json.data) {
           // Use the server-assigned id (not a locally-generated one) so a
           // later removeSavedWordAsync(id) actually deletes the right row —
@@ -137,10 +128,7 @@ export async function removeSavedWordAsync(id: string): Promise<SavedWord[]> {
   const token = getAuthToken();
   if (token) {
     try {
-      await fetch(`${API_BASE_URL}/v1/vocabulary/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await apiFetch(`/vocabulary/${id}`, { method: 'DELETE' });
     } catch (err) {}
   }
   return removeSavedWord(id);

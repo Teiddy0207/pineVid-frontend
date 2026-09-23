@@ -8,9 +8,8 @@ import { Avatar } from '@/src/components/common/avatar'
 import { Role } from '@/src/types'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
 import { videoApi } from '@/src/lib/api/video'
-import { getAuthToken } from '@/src/lib/api/client'
+import { getAuthToken, openEventStream } from '@/src/lib/api/client'
 
-import { API_BASE_URL } from '@/src/lib/config'
 import {
   fetchNotifications,
   markNotificationAsRead,
@@ -38,7 +37,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const loadNotifications = () => {
     const token = getAuthToken()
     if (token) {
-      fetchNotifications(token)
+      fetchNotifications()
         .then((res) => {
           if (res && res.data) {
             setNotifications(res.data)
@@ -54,25 +53,27 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
     const token = getAuthToken()
     if (!token) return
 
-    const eventSource = new EventSource(`${API_BASE_URL}/v1/events/notifications`)
-
-    eventSource.onmessage = (event) => {
-      try {
-        const notif: NotificationItem = JSON.parse(event.data)
-        setNotifications((prev) => [notif, ...prev])
-        setUnreadCount((prev) => prev + 1)
-        // Bounce once to catch attention, then stop — an unbounded
-        // animate-bounce distracts for as long as any notification is unread.
-        setBellBounce(true)
-        setTimeout(() => setBellBounce(false), 1000)
-      } catch (err) {
-        // ignore parse error
-      }
-    }
-
-    return () => {
-      eventSource.close()
-    }
+    // Authenticated stream: the backend resolves whose notifications to send
+    // from the token, never from a client-chosen user id.
+    return openEventStream(
+      '/events/notifications',
+      {
+        onMessage: (event) => {
+          try {
+            const notif: NotificationItem = JSON.parse(event.data)
+            setNotifications((prev) => [notif, ...prev])
+            setUnreadCount((prev) => prev + 1)
+            // Bounce once to catch attention, then stop — an unbounded
+            // animate-bounce distracts for as long as any notification is unread.
+            setBellBounce(true)
+            setTimeout(() => setBellBounce(false), 1000)
+          } catch (err) {
+            // ignore parse error
+          }
+        },
+      },
+      { auth: true }
+    )
   }, [profile])
 
   // Close the notification dropdown when clicking anywhere outside of it.
@@ -90,7 +91,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const handleNotificationClick = async (n: NotificationItem) => {
     const token = getAuthToken()
     if (token && !n.is_read) {
-      await markNotificationAsRead(token, n.id)
+      await markNotificationAsRead(n.id)
       setNotifications((prev) =>
         prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
       )
@@ -106,7 +107,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
     const token = getAuthToken()
     if (!token) return
     try {
-      await markAllNotificationsAsRead(token)
+      await markAllNotificationsAsRead()
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
       setUnreadCount(0)
     } catch (err) {

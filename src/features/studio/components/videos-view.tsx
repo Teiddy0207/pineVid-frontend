@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
-import { config } from '@/src/lib/config'
+import { openEventStream } from '@/src/lib/api/client'
 import { useToast } from '@/src/components/common/toast-provider'
 
 export function VideosView() {
@@ -140,31 +140,32 @@ export function VideosView() {
 
   // Real-time SSE event listener
   useEffect(() => {
-    const eventSource = new EventSource(`${config.apiUrl}/events/videos`)
-
-    // The hub has no event replay — a message that fires while this
-    // connection is down (page not mounted yet, dev-server hot reload, a
-    // network blip) is lost for good. Refetch on every (re)connect so the
-    // list still catches up to the real DB state without needing a manual
-    // page reload.
-    eventSource.onopen = () => {
-      fetchVideos(page, limit, debouncedQuery)
-    }
-
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (data.video_id) {
+    // Authenticated: the backend only pushes status changes of this
+    // creator's own videos.
+    return openEventStream(
+      '/events/videos',
+      {
+        // The hub has no event replay — a message that fires while this
+        // connection is down (page not mounted yet, dev-server hot reload, a
+        // network blip) is lost for good. Refetch on every (re)connect so the
+        // list still catches up to the real DB state without needing a manual
+        // page reload.
+        onOpen: () => {
           fetchVideos(page, limit, debouncedQuery)
-        }
-      } catch (err) {
-        console.error('Error parsing SSE event:', err)
-      }
-    }
-
-    return () => {
-      eventSource.close()
-    }
+        },
+        onMessage: (event) => {
+          try {
+            const data = JSON.parse(event.data)
+            if (data.video_id) {
+              fetchVideos(page, limit, debouncedQuery)
+            }
+          } catch (err) {
+            console.error('Error parsing SSE event:', err)
+          }
+        },
+      },
+      { auth: true }
+    )
   }, [page, limit, debouncedQuery, fetchVideos])
 
   const handleCopyLink = (video: any) => {

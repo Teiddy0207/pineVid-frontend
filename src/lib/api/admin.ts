@@ -54,6 +54,11 @@ export const adminApi = {
       { method: 'POST' }
     ),
 
+  unbanStream: (streamId: string) =>
+    apiFetch<{ success: boolean; message: string }>(`/admin/streams/${streamId}/unban`, {
+      method: 'POST',
+    }),
+
   banVideo: (videoId: string) =>
     apiFetch<{ success: boolean; message: string }>(
       `/admin/videos/${videoId}/ban`,
