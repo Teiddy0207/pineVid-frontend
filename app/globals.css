@@ -1127,6 +1127,10 @@
 .empty-videos-state p { font-size: 13px; color: var(--muted-foreground); max-width: 340px; }
 
 /* Stepper timeline */
+.upload-progress-card { padding: 14px 20px; border-radius: 14px; background: rgba(22, 21, 29, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 24px; }
+.upload-progress-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.upload-progress-card .upload-progress { margin-top: 10px; }
+.upload-progress i.done { background: #2ed573; }
 .upload-stepper-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-radius: 14px; background: rgba(22, 21, 29, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 24px; }
 .step-item { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); opacity: 0.6; transition: all 0.3s ease; }
 .step-item.active { opacity: 1; color: var(--primary); }

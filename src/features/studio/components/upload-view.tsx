@@ -14,10 +14,6 @@ import {
   Bell,
   FileVideo,
   Sparkles,
-  Zap,
-  HardDrive,
-  ShieldCheck,
-  Cpu,
   Image as ImageIcon,
   Upload,
   X
@@ -173,26 +169,23 @@ export function UploadView() {
         style={{ display: 'none' }}
       />
 
-      {/* Pipeline Status Stepper */}
-      <div className="upload-stepper-bar">
-        <div className={`step-item ${loading ? 'active' : ''}`}>
-          <div className="step-number"><HardDrive size={14} /></div>
-          <span>1. Tải trực tiếp lên S3</span>
+      {/* Upload progress */}
+      <div
+        className="upload-progress-card"
+        role="progressbar"
+        aria-label="Tiến trình tải lên"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={uploaded ? 100 : progress}
+      >
+        <div className="upload-progress-head">
+          <span>
+            {uploaded ? 'Hoàn tất' : loading ? 'Đang tải lên' : file ? 'Sẵn sàng tải lên' : 'Chưa chọn video'}
+          </span>
+          <span>{uploaded ? 100 : progress}%</span>
         </div>
-        <div className="step-arrow"><ChevronRight size={14} /></div>
-        <div className={`step-item ${uploaded ? 'active' : ''}`}>
-          <div className="step-number"><Zap size={14} /></div>
-          <span>2. Sự kiện NATS JetStream</span>
-        </div>
-        <div className="step-arrow"><ChevronRight size={14} /></div>
-        <div className={`step-item ${uploaded ? 'active' : ''}`}>
-          <div className="step-number"><Cpu size={14} /></div>
-          <span>3. Worker chuyển mã</span>
-        </div>
-        <div className="step-arrow"><ChevronRight size={14} /></div>
-        <div className={`step-item ${uploaded ? 'completed' : ''}`}>
-          <div className="step-number"><ShieldCheck size={14} /></div>
-          <span>4. Sẵn sàng HLS Stream</span>
+        <div className="upload-progress">
+          <i className={uploaded ? 'done' : ''} style={{ width: `${uploaded ? 100 : progress}%` }} />
         </div>
       </div>
 
@@ -218,11 +211,6 @@ export function UploadView() {
                 ? `${(file.size / (1024 * 1024)).toFixed(1)} MB · Sẵn sàng — điền thông tin và nhấn Đăng`
                 : 'Hỗ trợ định dạng MP4, MOV, MKV hoặc WEBM lên đến độ phân giải 4K.'}
             </span>
-            {loading && (
-              <div className="upload-progress">
-                <i style={{ width: `${progress}%` }} />
-              </div>
-            )}
           </div>
 
           {file && (
