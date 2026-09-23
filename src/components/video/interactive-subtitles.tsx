@@ -421,6 +421,8 @@ export function InteractiveSubtitles({
                 <Volume2 size={14} className="text-coral" /> Nghe lại âm chuẩn
               </button>
 
+              {/* Nút "Lưu từ vựng" tạm ẩn cùng trang Sổ từ vựng (app/(public)/_vocabulary).
+                  Bỏ comment khối dưới để bật lại.
               <button
                 onClick={handleBookmarkWord}
                 disabled={savedSuccess}
@@ -440,6 +442,7 @@ export function InteractiveSubtitles({
                   </>
                 )}
               </button>
+              */}
             </div>
           </div>
         </div>
