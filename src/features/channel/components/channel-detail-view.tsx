@@ -18,10 +18,12 @@ import {
   Layers,
   ArrowLeft,
   Rows3,
+  Library,
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
 import { authApi } from '@/src/lib/api/auth'
+import { getAuthToken } from '@/src/lib/api/client'
 import { postApi, PostItem } from '@/src/lib/api/post'
 import { Avatar } from '@/src/components/common/avatar'
 import { PostComposer } from './post-composer'
@@ -40,7 +42,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
   const [channelData, setChannelData] = useState<any>(null)
   const [videos, setVideos] = useState<BackendVideoResponse[]>([])
   const [posts, setPosts] = useState<PostItem[]>([])
-  const [isOwnWall, setIsOwnWall] = useState<boolean>(false)
+  const [viewerId, setViewerId] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false)
   const [subscriberCount, setSubscriberCount] = useState<number>(0)
@@ -93,12 +95,21 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
         console.error('[ChannelDetailView] Failed to load posts:', err)
       })
 
-    // 4. Determine whether the viewer owns this wall (shows the composer)
-    authApi
-      .getProfile()
-      .then((profile) => setIsOwnWall(profile.id === channelId))
-      .catch(() => setIsOwnWall(false))
+    // 4. Who is viewing (ownership is decided below, once channelData is in)
+    if (getAuthToken()) {
+      authApi
+        .getProfile()
+        .then((profile) => setViewerId(profile.id))
+        .catch(() => setViewerId(null))
+    } else {
+      setViewerId(null)
+    }
   }, [channelId])
+
+  // The URL may carry the channel's id or its username, so compare against
+  // the resolved channel id. The owner gets the post composer and a
+  // "manage videos" button instead of Follow (you can't follow yourself).
+  const isOwnWall = !!viewerId && (viewerId === channelData?.id || viewerId === channelId)
 
   const wallEntries: WallEntry[] = useMemo(() => {
     const entries: WallEntry[] = [
@@ -117,7 +128,11 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
   }
 
   const handleSubscribeToggle = async () => {
-    if (followBusy) return
+    if (followBusy || isOwnWall) return
+    if (!getAuthToken()) {
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)
+      return
+    }
     setFollowBusy(true)
     try {
       const res = await followApi.toggleFollow(channelId)
@@ -246,25 +261,34 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
 
           {/* Action Buttons */}
           <div className="flex items-center gap-3 w-full sm:w-auto self-stretch md:self-end">
-            <button
-              onClick={handleSubscribeToggle}
-              disabled={followBusy}
-              className={`flex-1 sm:flex-initial px-8 py-4 rounded-2xl text-sm font-black tracking-wide transition-all duration-300 flex items-center justify-center gap-2.5 shadow-xl disabled:opacity-60 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.98] ${
-                isSubscribed
-                  ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/15'
-                  : 'bg-gradient-to-r from-coral via-rose-500 to-pink-600 hover:opacity-95 text-white shadow-coral/40 ring-2 ring-coral/30'
-              }`}
-            >
-              {isSubscribed ? (
-                <>
-                  <BellOff size={17} /> Đang theo dõi
-                </>
-              ) : (
-                <>
-                  <Bell size={17} /> Theo dõi kênh
-                </>
-              )}
-            </button>
+            {isOwnWall ? (
+              <button
+                onClick={() => router.push('/videos')}
+                className="flex-1 sm:flex-initial px-6 py-4 rounded-2xl text-sm font-bold transition-all flex items-center justify-center gap-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/15"
+              >
+                <Library size={17} /> Quản lý video
+              </button>
+            ) : (
+              <button
+                onClick={handleSubscribeToggle}
+                disabled={followBusy}
+                className={`flex-1 sm:flex-initial px-8 py-4 rounded-2xl text-sm font-black tracking-wide transition-all duration-300 flex items-center justify-center gap-2.5 shadow-xl disabled:opacity-60 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.98] ${
+                  isSubscribed
+                    ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/15'
+                    : 'bg-gradient-to-r from-coral via-rose-500 to-pink-600 hover:opacity-95 text-white shadow-coral/40 ring-2 ring-coral/30'
+                }`}
+              >
+                {isSubscribed ? (
+                  <>
+                    <BellOff size={17} /> Đang theo dõi
+                  </>
+                ) : (
+                  <>
+                    <Bell size={17} /> Theo dõi kênh
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               onClick={handleShare}
