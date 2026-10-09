@@ -18,6 +18,7 @@ import {
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
 import { apiFetch, getAuthToken } from '@/src/lib/api/client'
+import { subscribeViewCount } from '@/src/lib/api/view-socket'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
 import { CommentsSection } from './comments-section'
@@ -81,22 +82,48 @@ export function WatchView({ id }: WatchViewProps) {
       .catch((err) => console.error('Failed to load recommended videos:', err))
   }, [id])
 
-  // Record view count after watching for >10 seconds
+  // Count a view once the viewer has watched min_watch_seconds (a view
+  // session ticket, re-checked on the server clock), and keep the counter
+  // live over WebSocket while the page is open.
   useEffect(() => {
     if (!id) return
 
-    const timer = setTimeout(() => {
-      videoApi
-        .recordView(id)
-        .then((res) => {
-          if (res && typeof res.total_views === 'number') {
-            setVideoData((prev: any) => (prev ? { ...prev, views: res.total_views } : prev))
-          }
-        })
-        .catch((err) => console.error('Failed to record view count:', err))
-    }, 10000)
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Totals only grow; never let a late frame move the counter back.
+    const showViews = (views: number) =>
+      setVideoData((prev: any) => (prev && views >= (prev.views ?? 0) ? { ...prev, views } : prev))
 
-    return () => clearTimeout(timer)
+    videoApi
+      .startViewSession(id)
+      .then((session) => {
+        if (cancelled) return
+        const record = (retriesLeft: number) => {
+          videoApi
+            .recordView(id, session.ticket)
+            .then((res) => {
+              if (!cancelled && typeof res.total_views === 'number') showViews(res.total_views)
+            })
+            .catch((err) => {
+              // 425 Too Early: our timer ran a little ahead of the server's.
+              if (!cancelled && retriesLeft > 0 && String(err?.message).includes('minimum watch time')) {
+                timer = setTimeout(() => record(retriesLeft - 1), 2000)
+              } else {
+                console.error('Failed to record view count:', err)
+              }
+            })
+        }
+        timer = setTimeout(() => record(1), (session.min_watch_seconds || 10) * 1000)
+      })
+      .catch((err) => console.error('Failed to start view session:', err))
+
+    const unsubscribe = subscribeViewCount(id, (update) => showViews(update.total_views))
+
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+      unsubscribe()
+    }
   }, [id])
 
   const item = videoData || {

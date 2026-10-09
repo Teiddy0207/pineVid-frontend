@@ -285,8 +285,7 @@ export function UploadView() {
                       setThumbnailUrl(url)
                     } catch (err) {
                       console.error('Thumbnail upload error:', err)
-                      const localUrl = URL.createObjectURL(e.target.files[0])
-                      setThumbnailUrl(localUrl)
+                      toast.error('Không thể tải ảnh bìa lên. Vui lòng thử lại.')
                     } finally {
                       setUploadingThumb(false)
                     }

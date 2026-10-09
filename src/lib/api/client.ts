@@ -3,7 +3,6 @@ import { config } from '@/src/lib/config'
 const API_BASE_URL = config.apiUrl
 
 const REFRESH_TOKEN_KEY = 'refresh_token'
-const DEVICE_ID_KEY = 'device_id'
 
 export interface AuthTokens {
   token: string
@@ -65,23 +64,6 @@ export function clearSession() {
   }
 }
 
-// Stable per-browser identifier sent as X-Device-ID, so the backend's view
-// dedup (IP + device, 60s) can tell apart different browsers behind one NAT
-// instead of falling back to the User-Agent string.
-export function getDeviceId(): string {
-  if (typeof window === 'undefined') return ''
-  try {
-    let id = localStorage.getItem(DEVICE_ID_KEY)
-    if (!id) {
-      id = crypto.randomUUID()
-      localStorage.setItem(DEVICE_ID_KEY, id)
-    }
-    return id
-  } catch {
-    return ''
-  }
-}
-
 // Sends an expired/invalid session to the login page, preserving where the
 // user was so they land back there after signing in again. Guarded against
 // firing while already on /login (no redirect loop) and against endpoints
@@ -133,10 +115,6 @@ function buildHeaders(options: RequestInit, token: string | null): Record<string
   }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
-  }
-  const deviceId = getDeviceId()
-  if (deviceId) {
-    headers['X-Device-ID'] = deviceId
   }
   return headers
 }

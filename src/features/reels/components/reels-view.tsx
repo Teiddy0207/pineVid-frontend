@@ -26,6 +26,17 @@ export function ReelsView() {
 
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
   const viewedIds = useRef<Set<string>>(new Set())
+  // View-session ticket per reel, taken when it becomes the active one and
+  // redeemed when the viewer scrolls away from it.
+  const viewTickets = useRef<Map<string, string>>(new Map())
+  const startViewSession = useCallback((videoId: string) => {
+    if (viewTickets.current.has(videoId) || viewedIds.current.has(videoId)) return
+    viewTickets.current.set(videoId, '') // reserve: one session per reel
+    videoApi
+      .startViewSession(videoId)
+      .then((session) => viewTickets.current.set(videoId, session.ticket))
+      .catch(() => viewTickets.current.delete(videoId))
+  }, [])
 
   useEffect(() => {
     videoApi
@@ -69,10 +80,16 @@ export function ReelsView() {
         entries.forEach((entry) => {
           const index = Number(entry.target.getAttribute('data-index'))
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            if (items[index]) startViewSession(items[index].id)
             setActiveIndex((prev) => {
-              if (prev !== index && items[prev] && !viewedIds.current.has(items[prev].id)) {
-                viewedIds.current.add(items[prev].id)
-                videoApi.recordView(items[prev].id).catch(() => {})
+              const left = items[prev]
+              const ticket = left && viewTickets.current.get(left.id)
+              if (prev !== index && ticket && !viewedIds.current.has(left.id)) {
+                viewedIds.current.add(left.id)
+                viewTickets.current.delete(left.id)
+                // Counted only if it stayed active for min_watch_seconds;
+                // shorter looks get 425 from the server and are ignored.
+                videoApi.recordView(left.id, ticket).catch(() => {})
               }
               return index
             })
@@ -85,7 +102,7 @@ export function ReelsView() {
 
     itemRefs.current.forEach((el) => el && observer.observe(el))
     return () => observer.disconnect()
-  }, [items, loadMore])
+  }, [items, loadMore, startViewSession])
 
   const requireAuth = () => {
     if (getAuthToken()) return true

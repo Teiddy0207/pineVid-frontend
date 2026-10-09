@@ -155,6 +155,14 @@ export const videoApi = {
       }
     ),
 
+  // Presigned PUT URL for an avatar/thumbnail/post image, plus the permanent
+  // public URL it will be served from (public bucket, readable anonymously).
+  createImageUploadUrl: (file_name: string) =>
+    apiFetch<{ upload_url: string; public_url: string }>('/uploads/image-url', {
+      method: 'POST',
+      body: JSON.stringify({ file_name }),
+    }),
+
   confirmUpload: (video_id: string) =>
     apiFetch<BackendVideoResponse>('/studio/confirm-upload', {
       method: 'POST',
@@ -210,10 +218,19 @@ export const videoApi = {
       method: 'DELETE',
     }),
 
-  recordView: (id: string) =>
+  // Starts a view session when playback begins; the returned one-time
+  // ticket is redeemed by recordView after min_watch_seconds of watching
+  // (the backend checks the wait on its own clock).
+  startViewSession: (id: string) =>
+    apiFetch<{ ticket: string; min_watch_seconds: number }>(
+      `/videos/${id}/view-session`,
+      { method: 'POST' }
+    ),
+
+  recordView: (id: string, ticket: string) =>
     apiFetch<{ video_id: string; recorded: boolean; total_views: number }>(
       `/videos/${id}/views`,
-      { method: 'POST' }
+      { method: 'POST', body: JSON.stringify({ ticket }) }
     ),
 
   toggleLike: (id: string) =>

@@ -170,6 +170,7 @@ export function ViewerProfile() {
       setImageToCrop(null)
     } catch (err) {
       console.error('Failed to crop and upload avatar:', err)
+      toast.error('Không thể tải ảnh đại diện lên. Vui lòng thử lại.')
     } finally {
       setUploadingAvatar(false)
       setCropping(false)

@@ -1,5 +1,4 @@
 import { videoApi } from './video'
-import { config } from '../config'
 
 // Uploads a file to a presigned URL with real byte-level progress, via
 // XMLHttpRequest (fetch() has no upload progress event). Rejects on any
@@ -27,40 +26,13 @@ export function uploadFileWithProgress(
 }
 
 /**
- * Uploads an image file (Avatar, Stream Cover, or Video Thumbnail) directly to MinIO S3 storage.
- * Returns the public access URL of the uploaded image.
+ * Uploads an image file (avatar, stream cover, video thumbnail, post image) to
+ * the public MinIO bucket and returns the permanent public URL.
+ * Throws on failure: callers must never store a temporary blob: URL, because
+ * it only resolves inside the tab that created it.
  */
 export async function uploadImageToMinIO(file: File): Promise<string> {
-  try {
-    // 1. Request presigned upload URL from Backend Go API
-    const uploadRes = await videoApi.createUploadUrl({
-      title: `Upload_${Date.now()}`,
-      description: 'Image upload asset',
-      category: 'Image',
-      file_name: file.name,
-    })
-
-    // 2. Perform direct S3 PUT upload to MinIO bucket
-    if (uploadRes && uploadRes.upload_url) {
-      await fetch(uploadRes.upload_url, {
-        method: 'PUT',
-        body: file,
-        headers: {
-          'Content-Type': file.type || 'image/jpeg',
-        },
-      }).catch((err) => {
-        console.warn('Presigned PUT upload error:', err)
-      })
-
-      // Construct public MinIO URL if raw_s3_key is present
-      if (uploadRes.raw_s3_key) {
-        return `${config.minioUrl}/raw-videos/${uploadRes.raw_s3_key}`
-      }
-    }
-  } catch (err) {
-    console.warn('Failed to get presigned upload URL, creating local blob preview:', err)
-  }
-
-  // Fallback to local Blob preview URL so the user instantly sees their selected image
-  return URL.createObjectURL(file)
+  const { upload_url, public_url } = await videoApi.createImageUploadUrl(file.name)
+  await uploadFileWithProgress(upload_url, file, () => {})
+  return public_url
 }
