@@ -66,7 +66,9 @@ export function LiveSettings() {
   }, [])
 
   const applyKeyResponse = useCallback((res: StreamKeyResponse) => {
-    setServerUrl(res.server_url || config.rtmpServerUrl)
+    // The build-time NEXT_PUBLIC_RTMP_SERVER_URL is the address of this
+    // deployment's SRS; the backend's server_url is a fixed placeholder.
+    setServerUrl(config.rtmpServerUrl || res.server_url)
     setStreamKey(res.stream_key)
     setIsLive(!!res.is_live)
     setStartedAt(res.started_at)
