@@ -184,9 +184,9 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
     : 'ME'
 
   return (
-    <div className="cinema-comments-box mt-6 p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 backdrop-blur-md">
+    <div className="cinema-comments-box mt-6 p-4 sm:p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 backdrop-blur-md">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
         <h3 className="text-lg font-bold text-white flex items-center gap-2">
           <MessageSquare size={18} className="text-coral" />
           <span>Bình luận ({totalComments})</span>
@@ -203,7 +203,7 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
               <option value="oldest">Cũ nhất</option>
             </select>
           </label>
-          <span className="text-xs text-zinc-400 flex items-center gap-1">
+          <span className="text-xs text-zinc-400 hidden sm:flex items-center gap-1">
             <Sparkles size={12} className="text-yellow-400" /> Thảo luận trực tiếp theo thời gian thực
           </span>
         </div>
@@ -212,7 +212,7 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
       {/* Input Form */}
       <form onSubmit={handleSubmit} className="mb-6 flex gap-3">
         <Avatar text={currentUserInitials} image={currentUser?.avatar} size="normal" />
-        <div className="flex-1 relative">
+        <div className="flex-1 min-w-0 relative">
           <textarea
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}

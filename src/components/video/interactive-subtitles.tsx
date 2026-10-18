@@ -182,138 +182,13 @@ export function InteractiveSubtitles({
   return (
     <div className="relative w-full">
       {/* Subtitle Controls Overlay Header */}
-      <div className="flex items-center justify-between px-4 py-2 bg-black/60 backdrop-blur-md border-b border-white/10 text-white text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-coral flex items-center gap-1">
-            <Sparkles size={13} /> Phụ Đề Song Ngữ
-          </span>
-          {isEducation && (
-            <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-              <BookOpen size={11} /> Chế Độ Học Tập Đang Bật (Click từ để tra từ điển)
-            </span>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-black/60 backdrop-blur-md border-b border-white/10 text-white text-xs">
 
-        {/* Track Selector & Live STT Buttons */}
-        <div className="flex items-center gap-1.5 bg-white/10 p-0.5 rounded-xl border border-white/10">
-          <button
-            onClick={() => setIsListening(!isListening)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 ${
-              isListening ? 'bg-rose-600 text-white animate-pulse shadow-lg' : 'text-zinc-300 hover:text-white hover:bg-white/10'
-            }`}
-            title="Bắt giọng nói âm thanh video trực tiếp thời gian thực (Live Speech-to-Text STT)"
-          >
-            <span className={`w-2 h-2 rounded-full ${isListening ? 'bg-white animate-ping' : 'bg-rose-500'}`} />
-            {isListening ? 'Đang Bắt Giọng Nói' : '🎙️ Bắt Giọng Nói'}
-          </button>
 
-          <select
-            value={sttLang}
-            onChange={(e) => setSttLang(e.target.value)}
-            className="bg-black/60 border border-white/15 text-white text-[10px] font-bold px-1.5 py-1 rounded-lg focus:outline-none"
-            title="Chọn ngôn ngữ phát âm cần nhận diện"
-          >
-            <option value="auto">🌐 Tự Động AI Detect</option>
-            <option value="en-US">🇺🇸 EN (English)</option>
-            <option value="ja-JP">🇯🇵 JA (日本語)</option>
-            <option value="vi-VN">🇻🇳 VI (Tiếng Việt)</option>
-            <option value="fr-FR">🇫🇷 FR (Français)</option>
-            <option value="es-ES">🇪🇸 ES (Español)</option>
-            <option value="de-DE">🇩🇪 DE (Deutsch)</option>
-            <option value="zh-CN">🇨🇳 ZH (中文)</option>
-            <option value="ko-KR">🇰🇷 KO (한국어)</option>
-          </select>
-
-          <button
-            onClick={() => setSubtitleMode('dual')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              subtitleMode === 'dual' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            Song Ngữ (EN + VI)
-          </button>
-          <button
-            onClick={() => setSubtitleMode('en')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              subtitleMode === 'en' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            Chỉ Tiếng Anh
-          </button>
-          <button
-            onClick={() => setSubtitleMode('vi')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              subtitleMode === 'vi' ? 'bg-coral text-white shadow' : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            Tiếng Việt
-          </button>
-          <button
-            onClick={() => setSubtitleMode('off')}
-            className="px-2 py-1 text-zinc-400 hover:text-rose-400 text-[11px] transition-colors"
-          >
-            Tắt
-          </button>
-        </div>
       </div>
 
       {/* Subtitle Text Container Displayed Over Player */}
-      <div className="p-4 bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center space-y-1 z-20">
-        {/* English Track (Clickable words in EdTech Mode) */}
-        {(subtitleMode === 'dual' || subtitleMode === 'en') && (
-          <div className="text-sm md:text-base font-bold text-white tracking-wide leading-relaxed flex flex-wrap items-center justify-center gap-1.5 drop-shadow-md">
-            {englishWords.length > 0 ? (
-              englishWords.map((word, idx) => (
-                <span
-                  key={idx}
-                  onClick={() => handleWordClick(word)}
-                  className="px-1.5 py-0.5 rounded-md hover:bg-coral/80 hover:text-white cursor-pointer transition-all border border-transparent hover:border-white/40 active:scale-95"
-                  title="Click để tra từ điển & nghe phát âm AI"
-                >
-                  {word}
-                </span>
-              ))
-            ) : (
-              <span className="text-xs text-zinc-400 font-normal italic">
-                {sttStatus ||
-                  (isListening
-                    ? '🎙️ Đang nhận diện giọng nói âm thanh video thời gian thực...'
-                    : 'Bấm nút [🎙️ Bắt Giọng Nói] phía trên để bật nhận diện âm thanh trực tiếp từ video')}
-              </span>
-            )}
-          </div>
-        )}
 
-        {/* Vietnamese Track */}
-        {(subtitleMode === 'dual' || subtitleMode === 'vi') && activeCue?.text_vi && (
-          <p className="text-xs md:text-sm font-medium text-amber-300 drop-shadow">
-            {activeCue.text_vi}
-          </p>
-        )}
-
-        {/* Cue Switcher Controls if multiple cues */}
-        {cues.length > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-1 text-[10px] text-zinc-400">
-            <button
-              onClick={() => setActiveCueIndex((prev) => Math.max(0, prev - 1))}
-              disabled={activeCueIndex <= 0}
-              className="px-2 py-0.5 bg-white/10 hover:bg-white/20 disabled:opacity-30 rounded-lg text-white font-bold transition-all"
-            >
-              ◄ Câu trước
-            </button>
-            <span className="font-mono">
-              Câu {activeCueIndex + 1} / {cues.length} ({activeCue.start_sec}s - {activeCue.end_sec}s)
-            </span>
-            <button
-              onClick={() => setActiveCueIndex((prev) => Math.min(cues.length - 1, prev + 1))}
-              disabled={activeCueIndex >= cues.length - 1}
-              className="px-2 py-0.5 bg-white/10 hover:bg-white/20 disabled:opacity-30 rounded-lg text-white font-bold transition-all"
-            >
-              Câu tiếp ►
-            </button>
-          </div>
-        )}
-      </div>
 
       {/* Smart Dictionary Popup Modal */}
       {selectedWord && (

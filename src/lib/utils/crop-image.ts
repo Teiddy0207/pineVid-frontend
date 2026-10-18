@@ -24,7 +24,10 @@ const createImage = (url: string): Promise<HTMLImageElement> =>
 export async function getCroppedImg(
   imageSrc: string,
   pixelCrop: Area,
-  fileName = 'cropped-avatar.jpg'
+  fileName = 'cropped-avatar.jpg',
+  // Downscale the output so it is at most this wide (e.g. 1280 for a 16:9
+  // video thumbnail); smaller crops are never upscaled.
+  maxWidth?: number
 ): Promise<File> {
   const image = await createImage(imageSrc)
   const canvas = document.createElement('canvas')
@@ -34,9 +37,10 @@ export async function getCroppedImg(
     throw new Error('Failed to get 2D canvas context')
   }
 
-  // Set canvas dimension to exact crop size
-  canvas.width = pixelCrop.width
-  canvas.height = pixelCrop.height
+  const scale = maxWidth && pixelCrop.width > maxWidth ? maxWidth / pixelCrop.width : 1
+  canvas.width = Math.round(pixelCrop.width * scale)
+  canvas.height = Math.round(pixelCrop.height * scale)
+  ctx.imageSmoothingQuality = 'high'
 
   // Draw cropped image onto canvas
   ctx.drawImage(
@@ -47,8 +51,8 @@ export async function getCroppedImg(
     pixelCrop.height,
     0,
     0,
-    pixelCrop.width,
-    pixelCrop.height
+    canvas.width,
+    canvas.height
   )
 
   // Convert canvas to Blob -> File

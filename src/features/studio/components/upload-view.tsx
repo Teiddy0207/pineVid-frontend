@@ -1,8 +1,12 @@
 'use client'
 
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Cropper from 'react-easy-crop'
 import {
+  Crop,
+  ZoomIn,
+  ZoomOut,
   ChevronLeft,
   UploadCloud,
   Check,
@@ -21,7 +25,11 @@ import {
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi } from '@/src/lib/api/video'
 import { uploadImageToMinIO, uploadFileWithProgress } from '@/src/lib/api/upload'
+import { getCroppedImg, Area } from '@/src/lib/utils/crop-image'
 import { useToast } from '@/src/components/common/toast-provider'
+
+const THUMB_ASPECT = 16 / 9
+const THUMB_OUTPUT_WIDTH = 1280
 
 export function UploadView() {
   const router = useRouter()
@@ -39,6 +47,48 @@ export function UploadView() {
   const [duration, setDuration] = useState('')
   const [uploadingThumb, setUploadingThumb] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  // Thumbnail cropper: the original local image is kept (thumbSource) so the
+  // creator can reopen the cropper and re-frame it after uploading.
+  const [thumbSource, setThumbSource] = useState<string | null>(null)
+  const [cropperOpen, setCropperOpen] = useState(false)
+  const [thumbCrop, setThumbCrop] = useState({ x: 0, y: 0 })
+  const [thumbZoom, setThumbZoom] = useState(1)
+  const [thumbCropArea, setThumbCropArea] = useState<Area | null>(null)
+  const [isDraggingThumb, setIsDraggingThumb] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (thumbSource) URL.revokeObjectURL(thumbSource)
+    }
+  }, [thumbSource])
+
+  const openThumbCropper = (image: File) => {
+    if (!image.type.startsWith('image/')) {
+      toast.error('Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP).')
+      return
+    }
+    setThumbSource(URL.createObjectURL(image))
+    setThumbCrop({ x: 0, y: 0 })
+    setThumbZoom(1)
+    setCropperOpen(true)
+  }
+
+  const handleApplyThumbCrop = async () => {
+    if (!thumbSource || !thumbCropArea) return
+    setUploadingThumb(true)
+    try {
+      const cropped = await getCroppedImg(thumbSource, thumbCropArea, 'thumbnail.jpg', THUMB_OUTPUT_WIDTH)
+      const url = await uploadImageToMinIO(cropped)
+      setThumbnailUrl(url)
+      setCropperOpen(false)
+    } catch (err) {
+      console.error('Thumbnail upload error:', err)
+      toast.error('Không thể tải ảnh bìa lên. Vui lòng thử lại.')
+    } finally {
+      setUploadingThumb(false)
+    }
+  }
 
   const processSelectedFile = (selected: File) => {
     setFile(selected)
@@ -277,19 +327,10 @@ export function UploadView() {
                 id="vod-thumb-input"
                 accept="image/*"
                 className="hidden"
-                onChange={async (e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setUploadingThumb(true)
-                    try {
-                      const url = await uploadImageToMinIO(e.target.files[0])
-                      setThumbnailUrl(url)
-                    } catch (err) {
-                      console.error('Thumbnail upload error:', err)
-                      toast.error('Không thể tải ảnh bìa lên. Vui lòng thử lại.')
-                    } finally {
-                      setUploadingThumb(false)
-                    }
-                  }
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) openThumbCropper(e.target.files[0])
+                  // Allow picking the same file again after cancelling.
+                  e.target.value = ''
                 }}
               />
 
@@ -297,6 +338,15 @@ export function UploadView() {
                 <div className="thumb-preview-box">
                   <img src={thumbnailUrl} alt="Thumbnail Preview" className="thumb-preview-img" />
                   <div className="thumb-preview-overlay">
+                    {thumbSource && (
+                      <button
+                        type="button"
+                        className="thumb-btn primary"
+                        onClick={() => setCropperOpen(true)}
+                      >
+                        <Crop size={14} /> Căn chỉnh lại
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="thumb-btn primary"
@@ -307,7 +357,10 @@ export function UploadView() {
                     <button
                       type="button"
                       className="thumb-btn danger"
-                      onClick={() => setThumbnailUrl('')}
+                      onClick={() => {
+                        setThumbnailUrl('')
+                        setThumbSource(null)
+                      }}
                     >
                       <X size={14} /> Xóa ảnh
                     </button>
@@ -315,8 +368,19 @@ export function UploadView() {
                 </div>
               ) : (
                 <div
-                  className={`thumb-upload-dropzone ${uploadingThumb ? 'uploading' : ''}`}
+                  className={`thumb-upload-dropzone ${uploadingThumb ? 'uploading' : ''} ${isDraggingThumb ? 'dragging' : ''}`}
                   onClick={() => document.getElementById('vod-thumb-input')?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setIsDraggingThumb(true)
+                  }}
+                  onDragLeave={() => setIsDraggingThumb(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setIsDraggingThumb(false)
+                    const dropped = e.dataTransfer.files?.[0]
+                    if (dropped) openThumbCropper(dropped)
+                  }}
                 >
                   {uploadingThumb ? (
                     <div className="flex flex-col items-center gap-2 py-4">
@@ -343,7 +407,11 @@ export function UploadView() {
                   type="text"
                   placeholder="http://localhost:9000/raw-videos/... hoặc link ảnh URL"
                   value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
+                  onChange={(e) => {
+                    setThumbnailUrl(e.target.value)
+                    // A pasted link replaces the local image, so there's nothing to re-crop.
+                    setThumbSource(null)
+                  }}
                   className="text-xs py-1.5 px-3 h-8 bg-white/5 border border-white/10 rounded-lg text-white flex-1 focus:border-coral outline-none"
                 />
               </div>
@@ -402,6 +470,78 @@ export function UploadView() {
           </button>
         </aside>
       </div>
+
+      {/* Thumbnail Cropper Modal (16:9, exported at 1280×720) */}
+      {cropperOpen && thumbSource && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+          <div className="bg-zinc-900 border border-white/10 rounded-2xl p-5 w-full max-w-2xl shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Crop size={16} className="text-coral" /> Căn chỉnh ảnh bìa
+              </h3>
+              <span className="text-[11px] text-zinc-400 text-right">Kéo để di chuyển · cuộn hoặc chụm để phóng to</span>
+            </div>
+
+            <div className="relative w-full aspect-video bg-zinc-950 rounded-xl overflow-hidden border border-white/10">
+              <Cropper
+                image={thumbSource}
+                crop={thumbCrop}
+                zoom={thumbZoom}
+                maxZoom={4}
+                aspect={THUMB_ASPECT}
+                showGrid
+                objectFit="cover"
+                onCropChange={setThumbCrop}
+                onCropComplete={(_, croppedPixels) => setThumbCropArea(croppedPixels)}
+                onZoomChange={setThumbZoom}
+              />
+            </div>
+
+            <div className="flex items-center gap-3 bg-zinc-950 p-2.5 rounded-xl border border-white/10">
+              <ZoomOut size={15} className="text-zinc-400 shrink-0" />
+              <input
+                type="range"
+                min={1}
+                max={4}
+                step={0.05}
+                value={thumbZoom}
+                onChange={(e) => setThumbZoom(Number(e.target.value))}
+                className="w-full accent-[var(--primary)] h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                aria-label="Phóng to"
+              />
+              <ZoomIn size={15} className="text-zinc-400 shrink-0" />
+              <span className="text-xs font-mono text-zinc-400 w-8 text-right">{thumbZoom.toFixed(1)}x</span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setCropperOpen(false)}
+                disabled={uploadingThumb}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyThumbCrop}
+                disabled={uploadingThumb || !thumbCropArea}
+                className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white flex items-center gap-1.5 shadow-lg shadow-rose-500/20"
+              >
+                {uploadingThumb ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" /> Đang tải lên...
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} /> Áp dụng ảnh bìa
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -424,7 +424,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         {/* Direct Go Live Button */}
         <Link
           href="/live"
-          className="coral-button rounded-xl gap-1.5 font-bold px-3 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 shadow-lg shadow-rose-500/25 transition-all"
+          className="header-cta coral-button rounded-xl gap-1.5 font-bold px-3 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 shadow-lg shadow-rose-500/25 transition-all"
           aria-label="Phát trực tiếp"
         >
           <Radio size={14} className="animate-pulse text-white" /> <span className="header-btn-label">Phát trực tiếp</span>
@@ -433,7 +433,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
         {/* Upload Video Button */}
         <Link
           href="/upload"
-          className="glass-button rounded-xl gap-1.5 font-semibold px-3 py-1.5 flex items-center text-xs text-white hover:bg-white/15 transition-all"
+          className="header-cta glass-button rounded-xl gap-1.5 font-semibold px-3 py-1.5 flex items-center text-xs text-white hover:bg-white/15 transition-all"
           aria-label="Tải lên"
         >
           <Upload size={14} /> <span className="header-btn-label">Tải lên</span>

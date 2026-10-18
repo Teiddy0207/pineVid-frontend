@@ -11,9 +11,7 @@ import {
   ThumbsUp,
   Share2,
   ShieldCheck,
-  Play,
-  Maximize2,
-  Minimize2
+  Play
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
@@ -269,7 +267,7 @@ export function WatchView({ id }: WatchViewProps) {
       <div className={`watch-grid ${theaterMode ? 'theater-mode' : ''}`}>
         <div className="watch-main-col">
           {/* Cinema Ambient Player Container */}
-          <div className="cinema-player-wrapper overflow-hidden rounded-3xl border border-white/10 shadow-2xl relative">
+          <div className="cinema-player-wrapper relative">
             <Player
               item={{
                 ...item,
@@ -278,18 +276,12 @@ export function WatchView({ id }: WatchViewProps) {
               }}
               hlsUrl={item.hls_url || item.hlsUrl}
               isLive={false}
+              ambient
+              theaterMode={theaterMode}
+              onToggleTheater={() => setTheaterMode((v) => !v)}
               onTimeUpdate={setCurrentTimeSec}
               onEnded={handlePlaybackEnded}
             />
-            <button
-              type="button"
-              className="theater-mode-toggle"
-              onClick={() => setTheaterMode((v) => !v)}
-              title={theaterMode ? 'Thoát chế độ rạp chiếu' : 'Chế độ rạp chiếu'}
-              aria-label={theaterMode ? 'Thoát chế độ rạp chiếu' : 'Chế độ rạp chiếu'}
-            >
-              {theaterMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
             {/* Multilingual Subtitles Overlay */}
             <InteractiveSubtitles
               category={item.category || 'Education'}
@@ -302,11 +294,11 @@ export function WatchView({ id }: WatchViewProps) {
           {/* Title & Metadata Card */}
           <div className="cinema-meta-card">
             <div className="watch-title-block">
-              <div className="flex items-center gap-2 mb-2">
+              <div className="watch-title-tags flex items-center gap-2 mb-2">
                 <span className="category-pill">{item.category || 'Film'}</span>
-                <span className="status-pill text-emerald-400 flex items-center gap-1 text-xs font-semibold">
+                {/* <span className="status-pill text-emerald-400 flex items-center gap-1 text-xs font-semibold">
                   <ShieldCheck size={14} /> VOD Chất lượng cao
-                </span>
+                </span> */}
               </div>
               <h1 className="cinema-title">{item.title}</h1>
               <p className="cinema-stats">
@@ -385,7 +377,7 @@ export function WatchView({ id }: WatchViewProps) {
                   router.push('/dashboard')
                 }}
               >
-                Quản lý Studio (Video của bạn)
+                Quản lý Studio
               </button>
             ) : (
               <button

@@ -24,12 +24,21 @@ import {
   Trash2,
   X,
   RotateCcw,
-  AlertCircle
+  AlertCircle,
+  EllipsisVertical
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
 import { openEventStream } from '@/src/lib/api/client'
 import { useToast } from '@/src/components/common/toast-provider'
+
+const FALLBACK_THUMB = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'
+
+// A thumbnail URL that 404s would otherwise render its alt text inside the
+// tile; swap in the placeholder once (the guard stops an error loop).
+const swapToFallbackThumb = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  if (e.currentTarget.src !== FALLBACK_THUMB) e.currentTarget.src = FALLBACK_THUMB
+}
 
 export function VideosView() {
   const router = useRouter()
@@ -59,6 +68,23 @@ export function VideosView() {
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [retryingId, setRetryingId] = useState<string | null>(null)
+  // Row whose ⋮ action menu is open (phones only; desktop shows the buttons inline).
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!menuOpenId) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
+      if (e.target instanceof Element && e.target.closest('.row-menu')) return
+      setMenuOpenId(null)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [menuOpenId])
 
   useEffect(() => {
     if (urlQuery) {
@@ -101,13 +127,14 @@ export function VideosView() {
             description: v.description || 'Chưa có mô tả.',
             category: v.category || 'Film',
             visibility: v.visibility || 'public',
-            image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
+            image: v.thumbnail_url || FALLBACK_THUMB,
             duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
-            time: v.created_at ? new Date(v.created_at).toLocaleDateString(undefined, {
-              month: 'short',
+            // "8 tháng 10, 2026" regardless of the browser's own locale.
+            time: v.created_at ? new Date(v.created_at).toLocaleDateString('vi-VN', {
               day: 'numeric',
+              month: 'long',
               year: 'numeric'
-            }) : 'Gần đây',
+            }) : null,
             status: v.status ? v.status.charAt(0).toUpperCase() + v.status.slice(1) : 'Complete',
             rawStatus: v.status ? v.status.toLowerCase() : 'complete',
             hls_url: v.hls_url,
@@ -438,7 +465,7 @@ export function VideosView() {
                     onClick={() => router.push(`/watch/${v.id}`)}
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
                   >
-                    <img src={v.image} alt={v.title} />
+                    <img src={v.image} alt={v.title} onError={swapToFallbackThumb} />
                     <span className="duration-tag">{v.duration}</span>
                     <div className="thumb-hover-overlay">
                       <Play size={20} className="text-white fill-white" />
@@ -458,7 +485,7 @@ export function VideosView() {
                       <span className="category-pill">{v.category}</span>
                     </div>
                     <small className="meta-text">
-                      Đã tải lên ngày {v.time} · HLS 1080p đa bitrate
+                      {v.time ? `Tải lên ngày ${v.time}` : 'Tải lên gần đây'}
                     </small>
                     {v.rawStatus === 'failed' && (
                       <small className="meta-text text-rose-400">
@@ -548,6 +575,91 @@ export function VideosView() {
                       <ExternalLink size={16} />
                     </button>
                   </div>
+
+                  {/* Phones: the same actions behind a ⋮ menu (CSS swaps
+                      this in for .row-actions below 640px). */}
+                  <div className="row-menu">
+                    <button
+                      type="button"
+                      className="row-menu-trigger"
+                      onClick={() => setMenuOpenId(menuOpenId === v.id ? null : v.id)}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpenId === v.id}
+                      aria-label="Tùy chọn video"
+                    >
+                      {isDeleting || retryingId === v.id ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : (
+                        <EllipsisVertical size={18} />
+                      )}
+                    </button>
+                    {menuOpenId === v.id && (
+                      <div className="row-menu-list" role="menu">
+                        {v.rawStatus === 'failed' && (
+                          <button
+                            role="menuitem"
+                            disabled={retryingId === v.id}
+                            onClick={() => {
+                              setMenuOpenId(null)
+                              handleRetryVideo(v.id)
+                            }}
+                          >
+                            <RotateCcw size={16} className="text-orange-400" /> Thử xử lý lại
+                          </button>
+                        )}
+                        {v.isReplay && (
+                          <button
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuOpenId(null)
+                              handlePublishReplay(v)
+                            }}
+                          >
+                            <Video size={16} className="text-purple-400" /> Đăng lên VOD
+                          </button>
+                        )}
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpenId(null)
+                            handleOpenEdit(v)
+                          }}
+                        >
+                          <Pencil size={16} className="text-amber-400" /> Sửa thông tin
+                        </button>
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpenId(null)
+                            handleCopyLink(v)
+                          }}
+                        >
+                          <Copy size={16} /> Sao chép link
+                        </button>
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setMenuOpenId(null)
+                            router.push(`/watch/${v.id}`)
+                          }}
+                        >
+                          <ExternalLink size={16} /> Xem video
+                        </button>
+                        <div className="row-menu-sep" />
+                        <button
+                          role="menuitem"
+                          className="danger"
+                          disabled={isDeleting}
+                          onClick={() => {
+                            setMenuOpenId(null)
+                            handleDeleteVideo(v.id)
+                          }}
+                        >
+                          <Trash2 size={16} /> Xóa video
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )
             })}
@@ -565,7 +677,7 @@ export function VideosView() {
                     onClick={() => router.push(`/watch/${v.id}`)}
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
                   >
-                    <img src={v.image} alt={v.title} />
+                    <img src={v.image} alt={v.title} onError={swapToFallbackThumb} />
                     <span className="duration-tag">{v.duration}</span>
                     <div className="grid-hover-overlay">
                       <Play size={24} className="text-white fill-white" />

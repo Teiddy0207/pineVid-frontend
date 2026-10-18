@@ -19,7 +19,7 @@
 .mobile-watch-tabs { display:none; }
 
 @media (max-width: 1024px) {
-  .watch-grid { grid-template-columns: 1fr; gap: 20px; }
+  .watch-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .chat-panel { height: 420px; }
 }
 
@@ -810,6 +810,8 @@
 }
 @media (max-width: 768px) {
   .header-btn-label { display: none; }
+  /* Live / upload shortcuts are in the ☰ mobile nav already. */
+  .header-cta { display: none !important; }
 }
 .mobile-featured-card { display: none; }
 
@@ -870,6 +872,9 @@
 }
 
 @media (max-width: 480px) {
+  .stream-header { gap: 6px; padding: 0 10px; }
+  .header-left { gap: 6px; }
+  .header-actions { gap: 6px; }
   .hero h1 { font-size: 22px; }
   .hero-actions { flex-direction: column; }
 }
@@ -917,7 +922,7 @@
   transition: all 0.25s ease;
 }
 
-.thumb-upload-dropzone:hover {
+.thumb-upload-dropzone:hover, .thumb-upload-dropzone.dragging {
   border-color: #ff4757;
   background: rgba(255, 71, 87, 0.08);
   box-shadow: 0 8px 24px rgba(255, 71, 87, 0.15);
@@ -1179,7 +1184,9 @@
 /* FLIX CINEMA STREAMING WATCH PAGE STYLING */
 .flix-cinema-view { max-width: 1380px; margin: 0 auto; padding-top: 16px; }
 
-.cinema-player-wrapper { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); background: #000; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 50px rgba(255, 111, 97, 0.12); margin-bottom: 20px; }
+/* No overflow clipping here: the player's ambient glow spills out past it. */
+.cinema-player-wrapper { position: relative; margin-bottom: 20px; }
+.cinema-player-wrapper .pv-player { border-radius: 18px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6); }
 
 .cinema-meta-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 22px 24px; border-radius: 20px; background: rgba(22, 21, 29, 0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.09); margin-bottom: 16px; flex-wrap: wrap; }
 .watch-title-block { flex: 1; min-width: 280px; }
@@ -1231,6 +1238,97 @@
 .page-btn:hover:not(:disabled) { background: rgba(255, 111, 97, 0.25); border-color: rgba(255, 111, 97, 0.5); color: #ffffff; }
 .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .page-number-indicator { font-size: 12.5px; font-weight: 700; color: var(--primary); padding: 4px 10px; border-radius: 8px; background: rgba(255, 111, 97, 0.12); }
+
+/* ⋮ action menu for studio rows — only shown on phones (see below). */
+.row-menu { display: none; position: relative; }
+.row-menu-trigger {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: transparent; color: #d0cbd5; cursor: pointer;
+}
+.row-menu-trigger:hover, .row-menu-trigger[aria-expanded="true"] { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.row-menu-list {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 196px; padding: 6px;
+  border-radius: 14px; background: #1a1824; border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7); animation: pvMenuIn .15s ease;
+}
+.row-menu-list button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px;
+  border: 0; border-radius: 9px; background: none; color: #fff; font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.row-menu-list button:hover, .row-menu-list button:active { background: rgba(255, 255, 255, 0.08); }
+.row-menu-list button:disabled { opacity: .5; cursor: not-allowed; }
+.row-menu-list button.danger { color: #ff6b81; }
+.row-menu-sep { height: 1px; margin: 4px 6px; background: rgba(255, 255, 255, 0.08); }
+
+/* Studio video library on phones: each row becomes a card —
+   thumbnail | title + category, then status + views, then an action row.
+   Scoped to .studio-videos-page so it outranks the desktop .job-* rules,
+   which come later in this file. */
+@media (max-width: 640px) {
+  .studio-videos-page .page-intro { margin-bottom: 16px; }
+  .studio-videos-page .upload-trigger-btn { width: 100%; justify-content: center; height: 42px; }
+
+  .studio-videos-page .studio-stats-bar { gap: 10px; margin-bottom: 16px; }
+  .studio-videos-page .stat-card { gap: 10px; padding: 12px; border-radius: 14px; min-width: 0; }
+  .studio-videos-page .stat-card:hover { transform: none; }
+  .studio-videos-page .stat-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .studio-videos-page .stat-icon svg { width: 16px; height: 16px; }
+  .studio-videos-page .stat-info { min-width: 0; }
+  .studio-videos-page .stat-label { display: block; font-size: 10px; letter-spacing: 0.02em; line-height: 1.3; }
+  .studio-videos-page .stat-value { font-size: 18px; }
+
+  .studio-videos-page .studio-panel { padding: 12px; }
+  .studio-videos-page .video-manager-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; }
+  /* Explicit width: as a flex item it would otherwise grow to fit every tab
+     instead of scrolling. The extra 24px bleeds it to the panel edges. */
+  .studio-videos-page .manager-tabs { width: calc(100% + 24px); max-width: calc(100% + 24px); overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .studio-videos-page .manager-tabs::-webkit-scrollbar { display: none; }
+  .studio-videos-page .manager-tabs button { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px; font-size: 12.5px; }
+  .studio-videos-page .manager-controls { width: 100%; }
+  .studio-videos-page .search-box { flex: 1; min-width: 0; }
+  .studio-videos-page .search-box input, .studio-videos-page .search-box input:focus { width: 100%; }
+
+  .studio-videos-page .job-list { gap: 10px; margin-top: 4px; }
+  /* Full-width 16:9 thumbnail flush with the card's top edge, details below. */
+  .studio-videos-page .job-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "thumb thumb"
+      "title menu"
+      "status views";
+    align-items: start;
+    gap: 8px 6px;
+    padding: 0 6px 12px 12px;
+    border-radius: 16px;
+    overflow: visible;
+  }
+  .studio-videos-page .row-actions { display: none; }
+  .studio-videos-page .row-menu { display: block; grid-area: menu; margin-top: 2px; }
+  .studio-videos-page .job-row:hover { transform: none; }
+  /* The <img> carries the 16:9 ratio, not the grid item: WebKit (iOS Safari)
+     mis-sizes a stretched grid item that has its own aspect-ratio — the box
+     came out taller than the image and pushed the text out of the card. */
+  .studio-videos-page .job-thumb {
+    grid-area: thumb; width: auto; height: auto; aspect-ratio: auto; margin: 0 -6px 4px -12px;
+    border-radius: 15px 15px 0 0;
+  }
+  .studio-videos-page .job-thumb img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .studio-videos-page .job-thumb .duration-tag { right: 8px; bottom: 8px; padding: 3px 6px; font-size: 11px; border-radius: 6px; }
+  .studio-videos-page .job-title { grid-area: title; flex: none; }
+  .studio-videos-page .title-row { flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
+  .studio-videos-page .job-title strong {
+    white-space: normal; font-size: 15px; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .studio-videos-page .meta-text { font-size: 11px; line-height: 1.4; }
+  .studio-videos-page .status-col { grid-area: status; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .studio-videos-page .status-col .status-badge { padding: 3px 9px; font-size: 10.5px; white-space: nowrap; }
+  .studio-videos-page .job-views { grid-area: views; align-self: center; padding-right: 8px; }
+
+  .studio-videos-page .pagination-footer { justify-content: center; gap: 12px; }
+  .studio-videos-page .pagination-info { order: -1; width: 100%; text-align: center; }
+}
 
 /* LIVE ROOM AMBIENT GLOW & LAYOUT */
 .live-player-glow {
@@ -1568,18 +1666,6 @@
 .category-tile { cursor: pointer; }
 .category-tile.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
 
-.player-extra-controls {
-  position: absolute; top: 12px; right: 12px; z-index: 5;
-  display: flex; align-items: center; gap: 6px;
-  background: #000000a8; padding: 5px 9px; border-radius: 8px;
-  opacity: 0; transition: opacity .15s;
-}
-.player:hover .player-extra-controls, .player-extra-controls:focus-within { opacity: 1; }
-.player-extra-controls select {
-  background: transparent; color: #fff; border: 0; font-size: 11px; outline: none; cursor: pointer;
-}
-.player-extra-controls select option { background: #17151d; color: #fff; }
-
 /* Reels feed scroll container: contain scroll chaining (swiping past the
    first/last item shouldn't scroll the page behind it) and force one snap
    stop per swipe (a fast flick shouldn't skip past an item). */
@@ -1588,53 +1674,188 @@
 
 /* Reels feed: override Player's default 16:9 boxed layout so it fills the
    full-height vertical slot instead (reels-view.tsx). */
-.reel-player-wrapper, .reel-player-wrapper .player {
+.reel-player-wrapper, .reel-player-wrapper .pv-shell, .reel-player-wrapper .player {
   height: 100%; width: 100%; aspect-ratio: auto; border-radius: 0; border: 0;
 }
 .reel-player-wrapper .player video { object-fit: cover; }
 
-/* Custom bottom bar for live playback — replaces the native <video controls>
-   seek bar, which shows a misleading time/duration scrubber for a stream
-   that has no fixed length (see player.tsx). */
-.live-control-bar {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px;
-  background: linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0));
-  opacity: 0; transition: opacity .15s;
+/* ==================== PIPEVID PLAYER (player.tsx) ====================
+   One custom control set for VOD, live and reels instead of the browser's
+   native <video controls>. Controls fade in on pointer activity / tap and
+   fade out after CONTROLS_HIDE_MS while playing (.pv-chrome-on). */
+.pv-shell { position: relative; isolation: isolate; }
+.pv-ambient {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
+  transform: scale(1.08); filter: blur(56px) saturate(1.6) brightness(1.15);
+  opacity: .6; border-radius: 24px; pointer-events: none;
 }
-.player:hover .live-control-bar, .live-control-bar:focus-within { opacity: 1; }
-.live-control-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 8px; border: 0;
-  background: transparent; color: #fff; flex-shrink: 0;
-  transition: background .15s;
-}
-.live-control-btn:hover { background: rgba(255,255,255,.12); }
-.live-control-track {
-  flex: 1; height: 4px; border-radius: 999px;
-  background: rgba(255,255,255,.18); overflow: hidden;
-}
-.live-control-fill { display: block; width: 100%; height: 100%; background: var(--destructive, #e11d48); }
-.live-control-badge {
-  display: flex; align-items: center; gap: 5px; flex-shrink: 0;
-  font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #fff;
-  padding: 3px 8px; border-radius: 999px; background: rgba(225,29,72,.9);
-}
-.live-control-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: #fff;
-  animation: pulseDot 1.4s ease-in-out infinite;
-}
+.pv-video { display: block; object-fit: contain; background: #000; }
+.pv-player.pv-idle { cursor: none; }
+.pv-gesture { position: absolute; inset: 0; z-index: 2; -webkit-tap-highlight-color: transparent; }
 
-.watch-grid.theater-mode { grid-template-columns: 1fr; }
-.watch-grid.theater-mode .cinema-player-wrapper .player { aspect-ratio: auto; height: min(78vh, 720px); }
-.theater-mode-toggle {
-  position: absolute; bottom: 14px; right: 14px; z-index: 6;
-  display: flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 8px; border: 0;
-  background: #000000a8; color: #fff;
+.pv-controls {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  padding: 36px 12px 6px;
+  background: linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,.4) 55%, transparent);
+  opacity: 0; transform: translateY(8px); pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
 }
-.theater-mode-toggle:hover { background: #000000e0; }
+.pv-chrome-on .pv-controls { opacity: 1; transform: none; pointer-events: auto; }
+
+.pv-progress { position: relative; height: 18px; display: flex; align-items: center; margin: 0 4px; cursor: pointer; touch-action: none; }
+.pv-progress:focus-visible { outline: none; }
+.pv-progress:focus-visible .pv-progress-rail { box-shadow: 0 0 0 2px var(--primary); }
+.pv-progress-rail { position: relative; width: 100%; height: 4px; border-radius: 999px; background: rgba(255,255,255,.22); transition: height .15s ease; }
+.pv-progress:hover .pv-progress-rail, .pv-scrubbing .pv-progress-rail { height: 6px; }
+.pv-progress-buffer, .pv-progress-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; }
+.pv-progress-buffer { background: rgba(255,255,255,.35); }
+.pv-progress-fill { background: linear-gradient(90deg, #ff4757, var(--primary)); box-shadow: 0 0 12px rgba(255,111,97,.55); }
+.pv-progress-thumb {
+  position: absolute; top: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 4px rgba(255,111,97,.35), 0 2px 6px rgba(0,0,0,.4);
+  transform: translateY(-50%) scale(0); transition: transform .15s ease;
+}
+.pv-progress:hover .pv-progress-thumb, .pv-scrubbing .pv-progress-thumb { transform: translateY(-50%) scale(1); }
+.pv-progress-tooltip {
+  position: absolute; bottom: 22px; transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 7px; background: rgba(10,9,14,.9); color: #fff;
+  font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+}
+.pv-progress-live { cursor: default; }
+.pv-progress-live .pv-progress-fill { background: #e11d48; box-shadow: 0 0 12px rgba(225,29,72,.55); }
+
+.pv-bar { display: flex; align-items: center; gap: 2px; }
+.pv-btn {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 38px; height: 38px; border: 0; border-radius: 10px;
+  background: transparent; color: #fff; cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+}
+.pv-btn:hover { background: rgba(255,255,255,.12); }
+.pv-btn:active { transform: scale(.9); }
+.pv-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pv-volume { display: flex; align-items: center; }
+.pv-volume-slider { width: 0; opacity: 0; height: 4px; accent-color: var(--primary); cursor: pointer; transition: width .2s ease, opacity .2s ease, margin .2s ease; }
+.pv-volume:hover .pv-volume-slider, .pv-volume:focus-within .pv-volume-slider { width: 76px; opacity: 1; margin: 0 8px 0 2px; }
+.pv-time { padding: 0 6px; color: #fff; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv-time span { color: rgba(255,255,255,.6); }
+.pv-spacer { flex: 1; }
+
+.pv-speed { position: relative; }
+.pv-speed-btn { width: auto; min-width: 38px; padding: 0 9px; font-size: 12.5px; font-weight: 800; }
+.pv-menu {
+  position: absolute; right: 0; bottom: 46px; min-width: 156px; padding: 6px; border-radius: 14px;
+  background: rgba(20,18,28,.95); border: 1px solid rgba(255,255,255,.1);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 14px 34px rgba(0,0,0,.55); animation: pvMenuIn .15s ease;
+}
+.pv-menu-title { padding: 6px 10px 4px; color: var(--muted-foreground); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.pv-menu button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: #fff; font-size: 13px; cursor: pointer;
+}
+.pv-menu button:hover { background: rgba(255,255,255,.08); }
+.pv-menu button.active { color: var(--primary); font-weight: 700; }
+.pv-menu-hint { color: var(--muted-foreground); font-size: 12px; font-weight: 500; }
+.pv-hd { margin-left: 2px; padding: 0 3px; border-radius: 3px; background: var(--primary); color: #fff; font-size: 8px; font-weight: 800; line-height: 1.4; vertical-align: super; }
+@keyframes pvMenuIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.pv-center-play {
+  position: absolute; left: 50%; top: 50%; z-index: 4;
+  width: 68px; height: 68px; margin: -34px 0 0 -34px;
+  display: grid; place-items: center; border: 0; border-radius: 50%;
+  color: #fff; background: rgba(255,111,97,.92); cursor: pointer;
+  box-shadow: 0 10px 30px rgba(255,71,87,.45), 0 0 0 8px rgba(255,111,97,.18);
+  transition: transform .2s ease; animation: pvPop .22s ease;
+}
+.pv-center-play:hover { transform: scale(1.07); }
+.pv-center-play svg { margin-left: 4px; }
+@keyframes pvPop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+
+/* Double-tap seek ripple, YouTube-mobile style. */
+.pv-seek-flash {
+  position: absolute; top: 0; bottom: 0; width: 38%; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: #fff; font-size: 12.5px; font-weight: 700; pointer-events: none;
+  background: rgba(255,255,255,.14); animation: pvSeekFlash .65s ease forwards;
+}
+.pv-seek-left { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; }
+.pv-seek-right { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; }
+@keyframes pvSeekFlash { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
+.pv-live-badge {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 6px;
+  padding: 4px 10px; border: 0; border-radius: 999px;
+  background: #e11d48; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .05em;
+}
+.pv-live-badge:disabled { cursor: default; }
+.pv-live-badge.behind { background: rgba(255,255,255,.16); cursor: pointer; }
+.pv-live-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: pulseDot 1.4s ease-in-out infinite; }
+.pv-live-badge.behind .pv-live-dot { animation: none; opacity: .6; }
+
+.pv-reel-progress { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; height: 3px; background: rgba(255,255,255,.2); pointer-events: none; }
+.pv-reel-progress span { display: block; height: 100%; background: var(--primary); transition: width .25s linear; }
+
+/* !important: beats the theater-mode height and the page-level radius/margin
+   rules, which have higher specificity but must not apply in fullscreen. */
+.pv-player:fullscreen { width: 100vw !important; height: 100vh !important; aspect-ratio: auto !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; }
+.pv-player:fullscreen .pv-controls { padding: 48px 24px 14px; }
+.pv-player:fullscreen .pv-btn { width: 44px; height: 44px; }
+
+/* Theater mode only makes sense next to the up-next sidebar. */
+@media (max-width: 1024px) { .pv-theater { display: none; } }
+@media (hover: none) {
+  .pv-volume-slider { display: none; }
+  .pv-chrome-on .pv-progress-thumb { transform: translateY(-50%) scale(.85); }
+}
+@media (max-width: 640px) {
+  .pv-controls { padding: 28px 6px 2px; }
+  .pv-btn { width: 34px; height: 34px; }
+  .pv-time { font-size: 11.5px; padding: 0 4px; }
+  .pv-center-play { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  .pv-ambient { filter: blur(40px) saturate(1.6) brightness(1.15); }
+}
+@media (prefers-reduced-motion: reduce) { .pv-ambient { display: none; } }
+
+.watch-grid.theater-mode { grid-template-columns: minmax(0, 1fr); }
+.watch-main-col { min-width: 0; }
+
+@media (max-width: 640px) {
+  .flix-cinema-view { padding-top: 8px; }
+  .flix-cinema-view .back-link { margin-bottom: 0; }
+  .cinema-player-wrapper { margin-bottom: 14px; }
+  /* YouTube-style: title sits flush under the player, no card chrome. */
+  .cinema-meta-card { padding: 0 2px; gap: 12px; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; margin-bottom: 16px; }
+  .watch-title-block { width: 100%; min-width: 0; }
+  .watch-title-tags { margin-bottom: 6px; }
+  .cinema-title { font-size: 18px; font-weight: 700; line-height: 1.3; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .cinema-stats { font-size: 12px; }
+  .cinema-action-bar { width: 100%; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cinema-action-bar::-webkit-scrollbar { display: none; }
+  .action-pill { flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; gap: 6px; white-space: nowrap; background: rgba(255, 255, 255, 0.08); border-color: transparent; }
+  .action-pill:hover { transform: none; }
+  .cinema-creator-card { padding: 12px 14px; gap: 10px; border-radius: 14px; margin-bottom: 12px; }
+  .cinema-creator-card > div:first-child { min-width: 0; }
+  .creator-details { min-width: 0; }
+  .creator-details strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cinema-creator-card .follow-button { flex-shrink: 0; max-width: 46%; text-align: center; }
+  .flix-subscribe-btn { white-space: nowrap; font-size: 12.5px; padding: 9px 16px; border-radius: 11px; box-shadow: 0 4px 14px rgba(255, 71, 87, 0.35); }
+  .cinema-description-box { padding: 14px; border-radius: 14px; }
+  .cinema-description-box p { font-size: 13px; overflow-wrap: anywhere; }
+  .upnext-thumb { width: 120px; }
+  .upnext-card { gap: 10px; padding: 8px; }
+  .upnext-card:hover { transform: none; }
+  .sidebar-tab-switcher button { font-size: 12px; }
+  .autoplay-toggle { padding: 0 8px; white-space: nowrap; }
+}
+@media (min-width: 1025px) {
+  .watch-grid.theater-mode .cinema-player-wrapper .player { aspect-ratio: auto; height: min(78vh, 720px); }
+}
+/* The global ≤768px .player rule bleeds the player edge-to-edge with negative
+   margins; inside the cinema wrapper keep it in the content column instead. */
+@media (max-width: 768px) {
+  .cinema-player-wrapper .pv-player { margin: 0; border-radius: 14px; }
+}
 .autoplay-toggle { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted-foreground); }
 .autoplay-toggle input { accent-color: var(--primary); cursor: pointer; }
 
