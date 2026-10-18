@@ -16,6 +16,7 @@ import {
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { videoApi } from '@/src/lib/api/video'
 import { followApi } from '@/src/lib/api/follow'
+import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
 import { Player } from '@/src/components/common/player'
 import { LiveBadge } from '@/src/components/common/live-badge'
@@ -67,6 +68,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
   const [copied, setCopied] = useState(false)
   const [subscribed, setSubscribed] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
+  const [viewerId, setViewerId] = useState<string | null>(null)
   const [floatingHearts, setFloatingHearts] = useState<number[]>([])
   const heartIdRef = useRef(0)
 
@@ -111,12 +113,22 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
       .catch((err) => console.error('[LiveRoomView] Failed to load channel follow state:', err))
   }, [streamData?.streamer?.id])
 
+  // Who is watching, so the streamer's own room doesn't offer "follow".
+  useEffect(() => {
+    if (!getAuthToken()) return
+    authApi
+      .getProfile()
+      .then((profile) => setViewerId(profile?.id ?? null))
+      .catch(() => {})
+  }, [])
+
   const streamItem = streamData
 
   const uptime = useUptime(streamItem?.started_at)
 
   const creatorName = streamItem?.streamer?.name || 'Streamer Chính Thức'
   const creatorAvatar = creatorName.slice(0, 2).toUpperCase()
+  const isOwnStream = Boolean(viewerId && streamItem?.streamer?.id === viewerId)
 
   // A heart flying up from the player, kept for ~1.5s then removed.
   const spawnFloatingHeart = useCallback(() => {
@@ -303,7 +315,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
           {/* Creator Profile Banner */}
           <div className="cinema-creator-card">
             <div className="flex items-center gap-3">
-              <Avatar text={creatorAvatar} size="large" />
+              <Avatar text={creatorAvatar} src={streamItem?.streamer?.avatar || undefined} size="large" />
               <div className="creator-details">
                 <div className="flex items-center gap-1.5">
                   <strong className="text-white text-base">{creatorName}</strong>
@@ -312,13 +324,15 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
                 <small className="text-gray-400 text-xs">Kênh đối tác chính thức</small>
               </div>
             </div>
-            <button
-              className={`follow-button flix-subscribe-btn ${subscribed ? 'bg-zinc-800 text-gray-300 hover:bg-zinc-700' : ''}`}
-              onClick={handleFollowToggle}
-              disabled={followBusy}
-            >
-              {subscribed ? 'Đang theo dõi' : 'Theo dõi kênh'}
-            </button>
+            {!isOwnStream && (
+              <button
+                className={`follow-button flix-subscribe-btn ${subscribed ? 'bg-zinc-800 text-gray-300 hover:bg-zinc-700' : ''}`}
+                onClick={handleFollowToggle}
+                disabled={followBusy}
+              >
+                {subscribed ? 'Đang theo dõi' : 'Theo dõi kênh'}
+              </button>
+            )}
           </div>
 
           {/* Up Next & Live Recommendations */}

@@ -121,7 +121,12 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
         {messages.length > 0 ? (
           messages.map((m, i) => (
             <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
-              <Avatar text={m.avatar} size="normal" />
+              {/* The hub sends the sender's avatar URL, or their initial when they have none. */}
+              <Avatar
+                text={/^https?:\/\//.test(m.avatar) ? m.user.slice(0, 1).toUpperCase() : m.avatar}
+                src={/^https?:\/\//.test(m.avatar) ? m.avatar : undefined}
+                size="normal"
+              />
               <div className="min-w-0 flex-1">
                 <strong className="text-coral mr-1.5 font-semibold hover:underline cursor-pointer">
                   {m.user}:
