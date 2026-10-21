@@ -128,7 +128,7 @@ export function VideosView() {
             category: v.category || 'Film',
             visibility: v.visibility || 'public',
             image: v.thumbnail_url || FALLBACK_THUMB,
-            duration: v.duration && v.duration !== '00:00' ? v.duration : '03:45',
+            duration: v.duration && v.duration !== '00:00' ? v.duration : '',
             // "8 tháng 10, 2026" regardless of the browser's own locale.
             time: v.created_at ? new Date(v.created_at).toLocaleDateString('vi-VN', {
               day: 'numeric',
@@ -304,9 +304,6 @@ export function VideosView() {
       {/* Header Banner */}
       <div className="page-intro mb-6">
         <div>
-          <div className="eyebrow-badge">
-            <Zap size={13} className="text-amber-400" /> Creator Studio Pro
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-white mt-1">Thư viện video</h1>
           <p className="text-sm text-gray-400">Quản lý, chỉnh sửa thông tin, đăng bản phát lại và xóa nội dung video.</p>
         </div>
@@ -318,7 +315,7 @@ export function VideosView() {
       {/* Analytics Summary Bar */}
       <div className="studio-stats-bar">
         <div className="stat-card">
-          <div className="stat-icon bg-purple-500/10 text-purple-400">
+          <div className="stat-icon bg-white/5 text-zinc-300">
             <Film size={20} />
           </div>
           <div className="stat-info">
@@ -328,27 +325,27 @@ export function VideosView() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon bg-emerald-500/10 text-emerald-400">
+          <div className="stat-icon bg-white/5 text-zinc-300">
             <CheckCircle2 size={20} />
           </div>
           <div className="stat-info">
             <span className="stat-label">Đã công khai</span>
-            <strong className="stat-value text-emerald-400">{publishedCount}</strong>
+            <strong className="stat-value">{publishedCount}</strong>
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon bg-indigo-500/10 text-indigo-400">
+          <div className="stat-icon bg-white/5 text-zinc-300">
             <Video size={20} />
           </div>
           <div className="stat-info">
             <span className="stat-label">Bản phát lại</span>
-            <strong className="stat-value text-indigo-400">{replaysCount}</strong>
+            <strong className="stat-value">{replaysCount}</strong>
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon bg-cyan-500/10 text-cyan-400">
+          <div className="stat-icon bg-white/5 text-zinc-300">
             <Eye size={20} />
           </div>
           <div className="stat-info">
@@ -378,7 +375,7 @@ export function VideosView() {
               className={activeTab === 'replays' ? 'active' : ''}
               onClick={() => setActiveTab('replays')}
             >
-              Bản phát lại <span className="badge-count bg-purple-500/20 text-purple-300">{replaysCount}</span>
+              Bản phát lại <span className="badge-count bg-white/10 text-zinc-300">{replaysCount}</span>
             </button>
             <button
               className={activeTab === 'processing' ? 'active' : ''}
@@ -466,7 +463,7 @@ export function VideosView() {
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
                   >
                     <img src={v.image} alt={v.title} onError={swapToFallbackThumb} />
-                    <span className="duration-tag">{v.duration}</span>
+                    {v.duration && <span className="duration-tag">{v.duration}</span>}
                     <div className="thumb-hover-overlay">
                       <Play size={20} className="text-white fill-white" />
                     </div>
@@ -497,7 +494,7 @@ export function VideosView() {
                   <div className="status-col">
                     <StatusTag status={v.status || 'Complete'} />
                     {v.isReplay && (
-                      <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded-md text-[10px] font-bold">
+                      <span className="px-2 py-0.5 bg-white/10 text-zinc-300 border border-white/15 rounded-md text-[11.5px] font-bold">
                         Bản nháp phát lại
                       </span>
                     )}
@@ -515,7 +512,7 @@ export function VideosView() {
                   <div className="row-actions flex items-center gap-1.5">
                     {v.rawStatus === 'failed' && (
                       <button
-                        className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-orange-600 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-2.5 py-1 text-xs font-bold text-white bg-coral hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                         onClick={() => handleRetryVideo(v.id)}
                         disabled={retryingId === v.id}
                         title="Thử xử lý lại video"
@@ -530,7 +527,7 @@ export function VideosView() {
                     )}
                     {v.isReplay && (
                       <button
-                        className="px-2.5 py-1 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0"
+                        className="px-2.5 py-1 text-xs font-bold text-white bg-zinc-700 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0"
                         onClick={() => handlePublishReplay(v)}
                         title="Đăng bản phát lại lên VOD"
                       >
@@ -615,7 +612,7 @@ export function VideosView() {
                               handlePublishReplay(v)
                             }}
                           >
-                            <Video size={16} className="text-purple-400" /> Đăng lên VOD
+                            <Video size={16} className="text-zinc-400" /> Đăng lên VOD
                           </button>
                         )}
                         <button
@@ -678,7 +675,7 @@ export function VideosView() {
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && router.push(`/watch/${v.id}`)}
                   >
                     <img src={v.image} alt={v.title} onError={swapToFallbackThumb} />
-                    <span className="duration-tag">{v.duration}</span>
+                    {v.duration && <span className="duration-tag">{v.duration}</span>}
                     <div className="grid-hover-overlay">
                       <Play size={24} className="text-white fill-white" />
                     </div>

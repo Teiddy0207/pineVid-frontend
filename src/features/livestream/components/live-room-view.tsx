@@ -6,8 +6,6 @@ import {
   ChevronLeft,
   Heart,
   Share2,
-  CheckCircle2,
-  Sparkles,
   Radio,
   Users,
   Clock,
@@ -126,7 +124,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
 
   const uptime = useUptime(streamItem?.started_at)
 
-  const creatorName = streamItem?.streamer?.name || 'Streamer Chính Thức'
+  const creatorName = streamItem?.streamer?.name || 'Streamer'
   const creatorAvatar = creatorName.slice(0, 2).toUpperCase()
   const isOwnStream = Boolean(viewerId && streamItem?.streamer?.id === viewerId)
 
@@ -239,9 +237,6 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
           <span className="live-status-pill bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
             <Radio size={13} className="text-rose-500" /> ĐANG PHÁT TRỰC TIẾP
           </span>
-          <span className="flix-tag bg-coral/15 text-coral border border-coral/30 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5">
-            <Sparkles size={13} /> Adaptive HLS
-          </span>
         </div>
       </div>
 
@@ -319,9 +314,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
               <div className="creator-details">
                 <div className="flex items-center gap-1.5">
                   <strong className="text-white text-base">{creatorName}</strong>
-                  <CheckCircle2 size={15} className="text-cyan-400 fill-cyan-400/20" />
                 </div>
-                <small className="text-gray-400 text-xs">Kênh đối tác chính thức</small>
               </div>
             </div>
             {!isOwnStream && (
@@ -338,7 +331,6 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
           {/* Up Next & Live Recommendations */}
           <section className="more-streams-section mt-8">
             <SectionTitle
-              eyebrow="Đang diễn ra"
               title="Các kênh đang live khác"
             />
             {otherStreams.length === 0 ? (
@@ -359,7 +351,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
                     <div className="absolute top-1 left-1">
                       <LiveBadge />
                     </div>
-                    <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded font-mono">
+                    <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[11.5px] px-1.5 py-0.5 rounded font-mono">
                       {s.viewers_count || 0}
                     </span>
                   </div>
@@ -384,6 +376,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
               streamId={streamItem.id}
               viewersCount={streamItem.viewers_count || 0}
               onHeartBroadcast={handleHeartBroadcast}
+              onHeartTotal={setHeartCount}
             />
           </div>
         </aside>

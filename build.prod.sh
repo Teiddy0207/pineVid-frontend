@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-VERSION=0.0.7
+VERSION=0.0.9
 IMAGE=ghcr.io/teiddy0207/pipevid-frontend:$VERSION
 
 docker build -f Dockerfile -t $IMAGE \

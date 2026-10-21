@@ -6,11 +6,9 @@ import {
   Users,
   Video,
   Eye,
-  CheckCircle2,
   Share2,
   Bell,
   BellOff,
-  Sparkles,
   Play,
   Grid,
   List,
@@ -25,7 +23,6 @@ import { followApi } from '@/src/lib/api/follow'
 import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
 import { postApi, PostItem } from '@/src/lib/api/post'
-import { Avatar } from '@/src/components/common/avatar'
 import { PostComposer } from './post-composer'
 import { PostCard } from './post-card'
 
@@ -196,13 +193,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
       {/* Hero Channel Card */}
       <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-zinc-900/80 shadow-2xl">
         {/* Cover / Banner */}
-        <div className="h-44 md:h-56 bg-gradient-to-r from-coral/40 via-purple-900/50 to-cyan-900/40 relative overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-rose-500/20 via-transparent to-black/60" />
-          <div className="absolute top-4 right-4 flex gap-2">
-            <span className="bg-black/40 backdrop-blur-md border border-white/15 px-3 py-1 rounded-full text-xs font-semibold text-white flex items-center gap-1.5">
-              <Sparkles size={13} className="text-amber-400" /> Kênh chính thức
-            </span>
-          </div>
+        <div className="h-44 md:h-56 bg-zinc-900 relative overflow-hidden">
         </div>
 
         {/* Channel Details Header Bar */}
@@ -214,14 +205,13 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 <img
                   src={channelData.avatar}
                   alt={displayName}
-                  className="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border-4 border-zinc-950 shadow-2xl ring-2 ring-coral/50"
+                  className="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border-4 border-zinc-950 shadow-2xl"
                 />
               ) : (
-                <div className="w-28 h-28 md:w-32 md:h-32 rounded-2xl border-4 border-zinc-950 shadow-2xl ring-2 ring-coral/50 overflow-hidden">
-                  <Avatar text={displayName.slice(0, 2).toUpperCase()} size="large" />
+                <div className="w-28 h-28 md:w-32 md:h-32 rounded-2xl border-4 border-zinc-950 bg-[#3a3646] flex items-center justify-center text-3xl font-bold text-white">
+                  {displayName.slice(0, 2).toUpperCase()}
                 </div>
               )}
-              <span className="absolute bottom-2 right-2 w-4 h-4 bg-emerald-500 rounded-full border-2 border-zinc-950 shadow" title="Đang online" />
             </div>
 
             {/* Name & Stats */}
@@ -230,10 +220,6 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
                   {displayName}
                 </h1>
-                <CheckCircle2 size={20} className="text-cyan-400 fill-cyan-400/20" />
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-coral/15 border border-coral/30 text-coral font-bold">
-                  Nhà sáng tạo đã xác minh
-                </span>
               </div>
 
               <p className="text-sm font-medium text-zinc-400">{handleName}</p>
@@ -241,18 +227,18 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
               {/* Stat Pills */}
               <div className="flex items-center gap-4 text-xs text-zinc-300 pt-1 flex-wrap">
                 <span className="flex items-center gap-2 font-black text-white text-base">
-                  <Users size={17} className="text-coral" />
+                  <Users size={16} className="text-zinc-500" />
                   {subscriberCount.toLocaleString()}
                   <span className="text-xs font-semibold text-zinc-400">người theo dõi</span>
                 </span>
                 <span className="text-zinc-600">•</span>
                 <span className="flex items-center gap-1.5 text-zinc-300">
-                  <Video size={14} className="text-cyan-400" />
+                  <Video size={14} className="text-zinc-500" />
                   {videos.length} video
                 </span>
                 <span className="text-zinc-600">•</span>
                 <span className="flex items-center gap-1.5 text-zinc-300">
-                  <Eye size={14} className="text-purple-400" />
+                  <Eye size={14} className="text-zinc-500" />
                   {(channelData?.total_views || videos.reduce((acc, v) => acc + (v.views || 0), 0)).toLocaleString()} lượt xem
                 </span>
               </div>
@@ -275,7 +261,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 className={`flex-1 sm:flex-initial px-8 py-4 rounded-2xl text-sm font-black tracking-wide transition-all duration-300 flex items-center justify-center gap-2.5 shadow-xl disabled:opacity-60 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.98] ${
                   isSubscribed
                     ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/15'
-                    : 'bg-gradient-to-r from-coral via-rose-500 to-pink-600 hover:opacity-95 text-white shadow-coral/40 ring-2 ring-coral/30'
+                    : 'bg-coral hover:opacity-95 text-white'
                 }`}
               >
                 {isSubscribed ? (
@@ -303,7 +289,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
 
         {/* Bio / Description strip */}
         <div className="px-6 py-3 border-t border-white/5 bg-black/20 flex items-center justify-between text-xs text-zinc-400">
-          <p className="line-clamp-1">{channelData?.bio || 'Kênh nội dung của nhà sáng tạo trên nền tảng PipeVid.'}</p>
+          <p className="line-clamp-1">{channelData?.bio}</p>
           <span className="flex items-center gap-1 shrink-0 text-zinc-500">
             <Calendar size={13} /> Tham gia {channelData?.created_at ? new Date(channelData.created_at).getFullYear() : '2026'}
           </span>
@@ -416,7 +402,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                     onClick={() => setSelectedCategory(cat)}
                     className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border ${
                       selectedCategory === cat
-                        ? 'bg-coral/20 border-coral text-white shadow-md shadow-coral/10'
+                        ? 'bg-coral/20 border-coral text-white'
                         : 'bg-zinc-900/60 border-white/10 text-zinc-400 hover:border-white/20 hover:text-white'
                     }`}
                   >
@@ -486,7 +472,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
 function WallVideoRow({ video, onSelect }: { video: BackendVideoResponse; onSelect: () => void }) {
   const thumbUrl =
     video.thumbnail_url ||
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80'
+    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'
 
   return (
     <article
@@ -504,9 +490,11 @@ function WallVideoRow({ video, onSelect }: { video: BackendVideoResponse; onSele
             <Play size={16} className="fill-white translate-x-0.5" />
           </div>
         </div>
-        <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-md backdrop-blur-sm">
-          {video.duration || '00:00'}
-        </span>
+        {video.duration && (
+          <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[11.5px] font-semibold px-1.5 py-0.5 rounded-md backdrop-blur-sm">
+            {video.duration}
+          </span>
+        )}
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
@@ -528,12 +516,12 @@ function WallVideoRow({ video, onSelect }: { video: BackendVideoResponse; onSele
 function VideoCard({ video, onSelect }: { video: BackendVideoResponse; onSelect: () => void }) {
   const thumbUrl =
     video.thumbnail_url ||
-    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80'
+    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'
 
   return (
     <article
       onClick={onSelect}
-      className="group cursor-pointer rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-coral/40 hover:shadow-xl hover:shadow-coral/5 transition-all duration-300 flex flex-col"
+      className="group cursor-pointer rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-coral/40 hover:shadow-xl transition-all duration-300 flex flex-col"
     >
       {/* Thumbnail */}
       <div className="relative aspect-video overflow-hidden bg-zinc-950">
@@ -549,14 +537,16 @@ function VideoCard({ video, onSelect }: { video: BackendVideoResponse; onSelect:
         </div>
 
         {/* Category Pill */}
-        <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-md text-coral text-[10px] font-bold px-2 py-0.5 rounded-md border border-coral/30">
+        <span className="absolute top-2.5 left-2.5 bg-black/60 backdrop-blur-md text-coral text-[11.5px] font-bold px-2 py-0.5 rounded-md border border-coral/30">
           {video.category || 'VOD'}
         </span>
 
         {/* Duration */}
-        <span className="absolute bottom-2.5 right-2.5 bg-black/80 text-white text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm">
-          {video.duration || '00:00'}
-        </span>
+        {video.duration && (
+          <span className="absolute bottom-2.5 right-2.5 bg-black/80 text-white text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm">
+            {video.duration}
+          </span>
+        )}
       </div>
 
       {/* Content */}

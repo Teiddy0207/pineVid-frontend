@@ -141,7 +141,7 @@ export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
             playsInline
           />
         )}
-        <span className="duration">{item.duration}</span>
+        {item.duration && <span className="duration">{item.duration}</span>}
         {item.live && <LiveBadge />}
         <div className="video-card-menu" ref={menuRef}>
           <button

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { MessageSquare, Send, Sparkles, CornerDownRight, ThumbsUp, ArrowUpDown } from 'lucide-react'
+import { MessageSquare, Send, CornerDownRight, ThumbsUp, ArrowUpDown } from 'lucide-react'
 import { videoApi, CommentItem } from '@/src/lib/api/video'
 import { getAuthToken } from '@/src/lib/api/client'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
@@ -203,9 +203,6 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
               <option value="oldest">Cũ nhất</option>
             </select>
           </label>
-          <span className="text-xs text-zinc-400 hidden sm:flex items-center gap-1">
-            <Sparkles size={12} className="text-yellow-400" /> Thảo luận trực tiếp theo thời gian thực
-          </span>
         </div>
       </div>
 
@@ -224,7 +221,7 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
             <button
               type="submit"
               disabled={submitting || !newComment.trim()}
-              className="bg-gradient-to-r from-coral to-orange-500 hover:from-coral/90 hover:to-orange-600 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-coral/20"
+              className="bg-coral hover:brightness-110 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send size={13} />
               <span>{submitting ? 'Đang gửi...' : 'Bình luận'}</span>
@@ -343,7 +340,7 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
                                 <span className="text-xs font-semibold text-zinc-200">
                                   {r.user?.name || 'Khán giả'}
                                 </span>
-                                <span className="text-[10px] text-zinc-500">{formatRelativeTime(r.created_at)}</span>
+                                <span className="text-[11.5px] text-zinc-500">{formatRelativeTime(r.created_at)}</span>
                               </div>
                               <p className="text-xs text-zinc-300 leading-relaxed font-normal">
                                 {r.content}
@@ -351,7 +348,7 @@ export function CommentsSection({ videoId }: CommentsSectionProps) {
                               <button
                                 type="button"
                                 onClick={() => handleToggleCommentLike(r)}
-                                className={`mt-1.5 text-[10px] font-semibold transition-colors flex items-center gap-1 ${
+                                className={`mt-1.5 text-[11.5px] font-semibold transition-colors flex items-center gap-1 ${
                                   replyLikeState.liked ? 'text-coral' : 'text-zinc-400 hover:text-coral'
                                 }`}
                               >

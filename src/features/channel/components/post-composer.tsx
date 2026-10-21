@@ -115,7 +115,7 @@ export function PostComposer({ authorName, authorAvatar, onPosted }: PostCompose
           <button
             type="submit"
             disabled={submitting || !content.trim()}
-            className="bg-gradient-to-r from-coral to-orange-500 hover:from-coral/90 hover:to-orange-600 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-coral/20"
+            className="bg-coral hover:brightness-110 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send size={13} />
             <span>{submitting ? 'Đang đăng...' : 'Đăng bài'}</span>

@@ -176,7 +176,7 @@ export function ReelsView() {
         </p>
         <button
           onClick={() => setUploadOpen(true)}
-          className="bg-gradient-to-r from-coral to-rose-500 text-white font-bold text-sm px-5 py-2.5 rounded-xl flex items-center gap-2"
+          className="bg-coral text-white font-bold text-sm px-5 py-2.5 rounded-xl flex items-center gap-2"
         >
           <Plus size={16} /> Đăng Reel đầu tiên
         </button>
@@ -289,7 +289,7 @@ export function ReelsView() {
 
       <button
         onClick={() => setUploadOpen(true)}
-        className="fixed bottom-8 right-1/2 translate-x-[160px] sm:translate-x-[200px] z-50 bg-gradient-to-r from-coral to-rose-500 text-white p-3.5 rounded-full shadow-xl shadow-coral/30"
+        className="fixed bottom-8 right-1/2 translate-x-[160px] sm:translate-x-[200px] z-50 bg-coral text-white p-3.5 rounded-full"
         aria-label="Đăng Reel mới"
       >
         <Plus size={20} />

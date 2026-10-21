@@ -20,14 +20,59 @@ interface ChatPanelProps {
   // (the video player view) show a floating-heart animation for every heart
   // sent in the room, not just the ones this tab itself triggered.
   onHeartBroadcast?: (totalHearts: number) => void
+  // Called once on connect with the room's current total ("heart_total"),
+  // so a viewer joining mid-broadcast sees the real count instead of 0.
+  onHeartTotal?: (totalHearts: number) => void
 }
 
-export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }: ChatPanelProps) {
+export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, onHeartTotal }: ChatPanelProps) {
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<ChatMessageItem[]>([])
   const [heartCount, setHeartCount] = useState(0)
   const [hearting, setHearting] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
+
+  // Joining mid-broadcast: show the latest lines of the running session
+  // (live-agg stores them within ~10 ms), then let SSE append new ones.
+  useEffect(() => {
+    if (!streamId) return
+    let cancelled = false
+    const RECENT = 50
+    ;(async () => {
+      try {
+        const sessions = await livestreamApi.listSessions(streamId, 1, 1)
+        const current = sessions.data?.[0]
+        if (!current || current.ended_at) return
+        const first = await livestreamApi.getSessionChatHistory(current.id, 1, RECENT)
+        const total = first.pagination?.total_items ?? first.data.length
+        let lines = first.data
+        if (total > RECENT) {
+          // Pages are oldest-first: the last full window spans the final two.
+          const last = Math.ceil(total / RECENT)
+          const [prev, tail] = await Promise.all([
+            livestreamApi.getSessionChatHistory(current.id, last - 1, RECENT),
+            livestreamApi.getSessionChatHistory(current.id, last, RECENT),
+          ])
+          lines = [...prev.data, ...tail.data].slice(-RECENT)
+        }
+        if (cancelled) return
+        const history: ChatMessageItem[] = lines.map((m) => ({
+          text: m.text, user: m.user?.name || 'Khách', avatar: m.user?.avatar || 'U',
+        }))
+        // Lines that arrived over SSE while this was loading may also be in
+        // the history page — keep a single copy.
+        setMessages((live) => [
+          ...history,
+          ...live.filter((l) => !history.some((h) => h.user === l.user && h.text === l.text)),
+        ])
+      } catch {
+        // best-effort: the room still works with realtime messages only
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [streamId])
 
   // Real-time SSE Connection to Live Chat Room — carries both regular chat
   // messages (type: "chat") and heart reactions (type: "heart", with the
@@ -40,6 +85,12 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
         try {
           const data = JSON.parse(event.data)
           if (!data) return
+
+          if (data.type === 'heart_total') {
+            setHeartCount(data.value || 0)
+            onHeartTotal?.(data.value || 0)
+            return
+          }
 
           if (data.type === 'heart') {
             setHeartCount(data.value || 0)
@@ -58,7 +109,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast }
         }
       },
     })
-  }, [streamId, onHeartBroadcast])
+  }, [streamId, onHeartBroadcast, onHeartTotal])
 
   const handleSendHeart = () => {
     setHearting(true)

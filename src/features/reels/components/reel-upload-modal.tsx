@@ -110,7 +110,7 @@ export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
         <button
           onClick={handleSubmit}
           disabled={!file || submitting}
-          className="w-full bg-gradient-to-r from-coral to-rose-500 hover:opacity-95 text-white font-bold text-sm py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full bg-coral hover:opacity-95 text-white font-bold text-sm py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? <Loader2 size={15} className="animate-spin" /> : <Film size={15} />}
           {submitting ? 'Đang đăng...' : 'Đăng Reel'}

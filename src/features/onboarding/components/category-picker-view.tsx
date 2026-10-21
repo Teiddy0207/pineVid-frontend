@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Sparkles, Gamepad2, Music, FlaskConical, Plane, Clapperboard, Coffee, ChevronRight, Loader2 } from 'lucide-react'
+import { Gamepad2, Music, FlaskConical, Plane, Clapperboard, Coffee, ChevronRight, Loader2 } from 'lucide-react'
 import { authApi } from '@/src/lib/api/auth'
 
 const CATEGORIES = [
@@ -44,13 +44,11 @@ export function CategoryPickerView() {
 
   return (
     <div className="auth-page-wrapper">
-      <div className="auth-bg-glow-1" />
-      <div className="auth-bg-glow-2" />
 
       <div className="max-w-2xl mx-auto px-6 py-16 relative z-10">
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 text-coral font-bold text-sm mb-3">
-            <Sparkles size={16} /> Chào mừng đến với PipeVid
+            Chào mừng đến với PipeVid
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
             Bạn thích thể loại nào nhất?
@@ -70,7 +68,7 @@ export function CategoryPickerView() {
                 onClick={() => toggle(name)}
                 className={`text-left p-4 rounded-2xl border transition-all ${
                   isSelected
-                    ? 'border-coral bg-coral/10 shadow-lg shadow-coral/10'
+                    ? 'border-coral bg-coral/10'
                     : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
                 }`}
               >

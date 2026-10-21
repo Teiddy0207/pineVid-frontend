@@ -17,7 +17,6 @@ import {
   Tag,
   Bell,
   FileVideo,
-  Sparkles,
   Image as ImageIcon,
   Upload,
   X
@@ -203,9 +202,6 @@ export function UploadView() {
 
       <div className="page-intro mb-6">
         <div>
-          <div className="eyebrow-badge">
-            <Sparkles size={13} className="text-coral" /> Pipeline hướng sự kiện
-          </div>
           <h1 className="text-2xl font-bold text-white mt-1">Tải nội dung mới lên</h1>
           <p className="text-sm text-gray-400">Truyền dữ liệu trực tiếp lên S3, tự động chuyển mã đa bitrate bằng NATS và FFmpeg.</p>
         </div>
@@ -526,7 +522,7 @@ export function UploadView() {
                 type="button"
                 onClick={handleApplyThumbCrop}
                 disabled={uploadingThumb || !thumbCropArea}
-                className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white flex items-center gap-1.5 shadow-lg shadow-rose-500/20"
+                className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-coral text-white flex items-center gap-1.5"
               >
                 {uploadingThumb ? (
                   <>

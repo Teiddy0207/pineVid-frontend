@@ -4,26 +4,43 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
-  ChevronRight,
   Copy,
   ShieldCheck,
-  Radio,
   Tv,
-  Key,
-  Sliders,
   RefreshCw,
   Check,
   ExternalLink,
   Share2,
-  Activity,
   Signal,
-  Loader2
+  Loader2,
+  StopCircle,
+  MessageSquare,
+  Film,
+  Heart,
+  Users,
+  Clock,
 } from 'lucide-react'
 import { SectionTitle } from '@/src/components/common/section-title'
-import { livestreamApi, StreamKeyResponse } from '@/src/lib/api/livestream'
-import { authApi } from '@/src/lib/api/auth'
+import { livestreamApi, StreamKeyResponse, LiveSession, ChatMessageResponse as LiveChatMsg } from '@/src/lib/api/livestream'
+import { uploadImageToMinIO } from '@/src/lib/api/upload'
+import { getCroppedImg } from '@/src/lib/utils/crop-image'
 import { config } from '@/src/lib/config'
 import { useToast } from '@/src/components/common/toast-provider'
+
+const THUMB_OUTPUT_WIDTH = 1280
+const THUMB_MAX_BYTES = 10 * 1024 * 1024
+
+// Centered 16:9 crop of an image's natural size, so a cover needs no cropper UI.
+function centered16x9(width: number, height: number) {
+  const targetHeight = Math.min(height, Math.round((width * 9) / 16))
+  const targetWidth = Math.round((targetHeight * 16) / 9)
+  return {
+    x: Math.round((width - targetWidth) / 2),
+    y: Math.round((height - targetHeight) / 2),
+    width: targetWidth,
+    height: targetHeight,
+  }
+}
 
 const CATEGORIES = ['Gaming', 'Music', 'Science', 'Travel', 'Film', 'Lifestyle']
 
@@ -47,6 +64,8 @@ export function LiveSettings() {
 
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState(CATEGORIES[0])
+  const [thumbnailUrl, setThumbnailUrl] = useState('')
+  const [uploadingThumb, setUploadingThumb] = useState(false)
 
   const [isLive, setIsLive] = useState(false)
   const [startedAt, setStartedAt] = useState<string | undefined>(undefined)
@@ -54,18 +73,30 @@ export function LiveSettings() {
   const [streamKeyLoading, setStreamKeyLoading] = useState(true)
   const [resettingKey, setResettingKey] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [endingStream, setEndingStream] = useState(false)
+  const [sessions, setSessions] = useState<LiveSession[]>([])
+  const [sessionsLoading, setSessionsLoading] = useState(false)
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
+  const [sessionChat, setSessionChat] = useState<LiveChatMsg[]>([])
+  const [chatLoading, setChatLoading] = useState(false)
 
-  // Fetch logged in user profile to build the viewer playback link.
-  useEffect(() => {
-    authApi
-      .getProfile()
-      .then((user) => {
-        if (user && user.id) setStreamId(user.id)
-      })
-      .catch(() => {})
+  // quiet = background refresh (no spinner) while the stats tick up.
+  const loadSessions = useCallback(async (lsId: string, quiet = false) => {
+    if (!quiet) setSessionsLoading(true)
+    try {
+      const res = await livestreamApi.listSessions(lsId)
+      setSessions(res.data)
+    } catch {
+      // best-effort
+    } finally {
+      if (!quiet) setSessionsLoading(false)
+    }
   }, [])
 
   const applyKeyResponse = useCallback((res: StreamKeyResponse) => {
+    // The channel ID (not the user ID) is what the public room, chat and
+    // session history are keyed by.
+    if (res.livestream_id) setStreamId(res.livestream_id)
     // The build-time NEXT_PUBLIC_RTMP_SERVER_URL is the address of this
     // deployment's SRS; the backend's server_url is a fixed placeholder.
     setServerUrl(config.rtmpServerUrl || res.server_url)
@@ -97,6 +128,19 @@ export function LiveSettings() {
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Session history: load once the channel ID is known, then keep the live
+  // session's hearts / chat totals fresh (live-agg updates them every ~2 s).
+  useEffect(() => {
+    if (!streamId) return
+    loadSessions(streamId)
+  }, [streamId, loadSessions])
+
+  useEffect(() => {
+    if (!streamId || !isLive) return
+    const interval = setInterval(() => loadSessions(streamId, true), 5000)
+    return () => clearInterval(interval)
+  }, [streamId, isLive, loadSessions])
 
   const publicWatchUrl =
     typeof window !== 'undefined' && streamId
@@ -134,6 +178,45 @@ export function LiveSettings() {
     }
   }
 
+  const handleThumbnailPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Vui lòng chọn một file ảnh.')
+      return
+    }
+    if (file.size > THUMB_MAX_BYTES) {
+      toast.error('Ảnh quá lớn (tối đa 10MB).')
+      return
+    }
+
+    setUploadingThumb(true)
+    const localUrl = URL.createObjectURL(file)
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image()
+        el.onload = () => resolve(el)
+        el.onerror = () => reject(new Error('Không đọc được ảnh'))
+        el.src = localUrl
+      })
+      const cropped = await getCroppedImg(
+        localUrl,
+        centered16x9(img.naturalWidth, img.naturalHeight),
+        'live-cover.jpg',
+        THUMB_OUTPUT_WIDTH
+      )
+      setThumbnailUrl(await uploadImageToMinIO(cropped))
+      toast.success('Đã tải ảnh bìa lên. Bấm "Lưu thông tin" để áp dụng.')
+    } catch (err) {
+      console.error('Failed to upload live thumbnail:', err)
+      toast.error('Không thể tải ảnh bìa lên. Vui lòng thử lại.')
+    } finally {
+      URL.revokeObjectURL(localUrl)
+      setUploadingThumb(false)
+    }
+  }
+
   const handleSaveSettings = async () => {
     if (!title.trim()) {
       toast.error('Vui lòng nhập tiêu đề buổi live trước khi lưu.')
@@ -141,13 +224,49 @@ export function LiveSettings() {
     }
     setSaving(true)
     try {
-      await livestreamApi.updateStreamInfo({ title: title.trim(), category })
+      await livestreamApi.updateStreamInfo({
+        title: title.trim(),
+        category,
+        ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
+      })
       toast.success('Đã lưu thông tin buổi live.')
     } catch (err) {
       console.error('Failed to save stream info:', err)
       toast.error('Không thể lưu thông tin buổi live. Vui lòng thử lại.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleEndStream = async () => {
+    if (!confirm('Kết thúc buổi live ngay bây giờ? Hành động này không thể hoàn tác.')) return
+    setEndingStream(true)
+    try {
+      await livestreamApi.endStream()
+      setIsLive(false)
+      setStartedAt(undefined)
+      setViewersCount(0)
+      toast.success('Đã kết thúc buổi live. Bản replay sẽ xuất hiện trong Studio sau vài phút.')
+      // Reload sessions after ending
+      if (streamId) loadSessions(streamId)
+    } catch (err) {
+      console.error('Failed to end stream:', err)
+      toast.error('Không thể kết thúc buổi live. Vui lòng thử lại.')
+    } finally {
+      setEndingStream(false)
+    }
+  }
+
+  const loadSessionChat = async (sessionId: string) => {
+    setSelectedSessionId(sessionId)
+    setChatLoading(true)
+    try {
+      const res = await livestreamApi.getSessionChatHistory(sessionId)
+      setSessionChat(res.data)
+    } catch {
+      setSessionChat([])
+    } finally {
+      setChatLoading(false)
     }
   }
 
@@ -160,52 +279,18 @@ export function LiveSettings() {
             <ChevronLeft size={16} /> Quay lại Bảng điều khiển Studio
           </button>
           <div className="flex items-center gap-2 mb-1">
-            <span className="eyebrow-badge">
-              <Radio size={12} className="animate-pulse text-primary" /> STUDIO STREAMER
-            </span>
             {isLive ? (
               <span className="status-badge badge-complete">
-                <i className="pulse-dot" /> ĐANG PHÁT TRỰC TIẾP
+                <i className="pulse-dot" /> Đang phát trực tiếp
               </span>
             ) : (
               <span className="status-badge badge-pending">
-                <Activity size={12} /> CHƯA NHẬN LUỒNG
+                Chưa nhận luồng
               </span>
             )}
           </div>
-          <h1>Thiết lập Stream</h1>
-          <p>Cấu hình encoder (OBS Studio) và quản lý thông tin buổi live. Trạng thái bên dưới phản ánh đúng những gì hệ thống đang nhận được.</p>
-        </div>
-      </div>
-
-      {/* Stepper Bar */}
-      <div className="upload-stepper-bar">
-        <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
-          <div className="step-number">
-            <Tv size={14} />
-          </div>
-          <span>1. Thiết lập Encoder</span>
-        </div>
-        <ChevronRight size={14} className="step-arrow" />
-        <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
-          <div className="step-number">
-            <Key size={14} />
-          </div>
-          <span>2. Server & Key</span>
-        </div>
-        <ChevronRight size={14} className="step-arrow" />
-        <div className={`step-item ${isLive ? 'completed' : 'active'}`}>
-          <div className="step-number">
-            <Sliders size={14} />
-          </div>
-          <span>3. Thông tin buổi phát</span>
-        </div>
-        <ChevronRight size={14} className="step-arrow" />
-        <div className={`step-item ${isLive ? 'active' : ''}`}>
-          <div className="step-number">
-            <Radio size={14} />
-          </div>
-          <span>4. Đang phát trực tiếp</span>
+          <h1>Phát trực tiếp</h1>
+          <p>Kết nối OBS Studio và quản lý thông tin buổi live.</p>
         </div>
       </div>
 
@@ -216,8 +301,7 @@ export function LiveSettings() {
           {/* Connection Details Section */}
           <section className="studio-panel">
             <SectionTitle
-              eyebrow="Thông tin kết nối"
-              title="Thiết lập stream & cấu hình RTMP"
+              title="Kết nối OBS"
               action={streamKeyLoading ? 'Đang tải...' : 'Làm mới'}
               onActionClick={() => {
                 setStreamKeyLoading(true)
@@ -322,7 +406,7 @@ export function LiveSettings() {
 
           {/* Stream Metadata Section */}
           <section className="studio-panel">
-            <SectionTitle eyebrow="Thông tin bổ sung" title="Thông tin buổi live" />
+            <SectionTitle title="Thông tin buổi live" />
 
             <div className="upload-form-fields">
               <div className="field">
@@ -352,8 +436,36 @@ export function LiveSettings() {
                 </select>
               </div>
 
+              <div className="field">
+                <span>Ảnh bìa buổi live</span>
+                <label className="relative block aspect-video w-full max-w-md cursor-pointer overflow-hidden rounded-xl border border-dashed border-white/20 bg-zinc-900 hover:border-coral transition-colors">
+                  {thumbnailUrl ? (
+                    <img src={thumbnailUrl} alt="Ảnh bìa buổi live" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-zinc-400">
+                      Bấm để chọn ảnh (tự cắt tỉ lệ 16:9)
+                    </span>
+                  )}
+                  {uploadingThumb && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/60">
+                      <Loader2 size={20} className="animate-spin text-white" />
+                    </span>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleThumbnailPick}
+                    disabled={uploadingThumb}
+                  />
+                </label>
+                <span className="text-xs text-muted-foreground font-normal">
+                  Hiện ở danh sách trực tiếp và dùng làm ảnh bìa cho bản replay.
+                </span>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-2">
-                <button className="page-btn" onClick={handleSaveSettings} disabled={saving}>
+                <button className="page-btn" onClick={handleSaveSettings} disabled={saving || uploadingThumb}>
                   {saving && <Loader2 size={14} className="animate-spin" />}
                   <span>{saving ? 'Đang lưu...' : 'Lưu thông tin'}</span>
                 </button>
@@ -389,9 +501,7 @@ export function LiveSettings() {
             )}
           </div>
 
-          {/* Broadcast Status Card — no fake "Start streaming" button here:
-              this system's livestream lifecycle starts from OBS -> RTMP ->
-              SRS -> webhook, not a button on this page. */}
+          {/* Broadcast Status Card */}
           <div className="side-card">
             <div className="card-header">
               <Signal size={18} className="text-primary" />
@@ -401,7 +511,7 @@ export function LiveSettings() {
             <p className="text-xs text-muted-foreground">
               {isLive
                 ? 'Hệ thống đang nhận luồng từ OBS và phát trực tiếp tới người xem.'
-                : 'Mở OBS Studio, dán Server URL + Stream Key bên trên, rồi bấm Start Streaming trong OBS — trạng thái ở đây sẽ tự cập nhật khi hệ thống nhận được luồng.'}
+                : 'Trạng thái sẽ tự cập nhật khi hệ thống nhận được luồng từ OBS.'}
             </p>
 
             <button
@@ -410,8 +520,23 @@ export function LiveSettings() {
               disabled={!streamKey}
             >
               <Share2 size={14} />
-              <span>{copied === 'all' ? 'Đã sao chép URI RTMP đầy đủ!' : 'Sao chép URI RTMP kết hợp'}</span>
+              <span>{copied === 'all' ? 'Đã sao chép' : 'Sao chép URL + key'}</span>
             </button>
+
+            {/* End Stream button — only shown when actually live */}
+            {isLive && (
+              <button
+                className="page-btn w-full justify-center mt-2"
+                style={{ background: '#c0392b', borderColor: 'transparent' }}
+                onClick={handleEndStream}
+                disabled={endingStream}
+              >
+                {endingStream
+                  ? <Loader2 size={14} className="animate-spin" />
+                  : <StopCircle size={14} />}
+                <span>{endingStream ? 'Đang kết thúc...' : 'Kết thúc stream'}</span>
+              </button>
+            )}
           </div>
 
           {/* OBS Studio Helper Guide Card */}
@@ -445,6 +570,152 @@ export function LiveSettings() {
           </div>
         </div>
       </div>
+
+      {/* ── Past Sessions Section ── */}
+      <section className="studio-panel" style={{ marginTop: '2rem' }}>
+        <div className="flex items-center justify-between mb-4">
+          <h2>Lịch sử buổi phát</h2>
+          <button
+            className="outline-small"
+            onClick={() => streamId && loadSessions(streamId)}
+            disabled={sessionsLoading || !streamId}
+          >
+            <RefreshCw size={13} className={sessionsLoading ? 'animate-spin' : ''} />
+            <span>{sessionsLoading ? 'Đang tải...' : 'Làm mới'}</span>
+          </button>
+        </div>
+
+        {sessionsLoading && sessions.length === 0 ? (
+          <div className="flex items-center gap-2 text-muted-foreground text-sm py-6">
+            <Loader2 size={16} className="animate-spin" /> Đang tải danh sách buổi...
+          </div>
+        ) : sessions.length === 0 ? (
+          <div className="meta-text py-6 text-center">
+            Chưa có buổi phát nào được ghi lại. Buổi tiếp theo sẽ xuất hiện ở đây sau khi kết thúc.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {sessions.map((sess) => {
+              const start = new Date(sess.started_at)
+              const end = sess.ended_at ? new Date(sess.ended_at) : null
+              const secs = sess.duration_secs ?? (end ? Math.round((end.getTime() - start.getTime()) / 1000) : null)
+              const durationLabel = secs == null
+                ? 'Đang phát'
+                : secs < 60
+                ? `${secs}s`
+                : `${Math.floor(secs / 3600) > 0 ? Math.floor(secs / 3600) + 'h ' : ''}${Math.floor((secs % 3600) / 60)}m`
+              const isSelected = selectedSessionId === sess.id
+              return (
+                <div
+                  key={sess.id}
+                  style={{
+                    background: isSelected ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)',
+                    border: isSelected ? '1px solid rgba(var(--color-primary-rgb),0.5)' : '1px solid rgba(255,255,255,0.08)',
+                    borderRadius: '12px',
+                    padding: '1rem',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+                    {/* Thumbnail */}
+                    {sess.thumbnail_url ? (
+                      <img
+                        src={sess.thumbnail_url}
+                        alt={sess.title}
+                        style={{ width: 100, height: 56, objectFit: 'cover', borderRadius: 8, flexShrink: 0 }}
+                      />
+                    ) : (
+                      <div style={{ width: 100, height: 56, background: 'rgba(255,255,255,0.06)', borderRadius: 8, flexShrink: 0, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                        <Tv size={20} style={{ opacity: 0.3 }} />
+                      </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="flex items-center gap-2 mb-1 min-w-0">
+                        <span className="font-semibold text-sm text-white truncate">
+                          {sess.title || '(Không có tiêu đề)'}
+                        </span>
+                        {!end && (
+                          <span className="status-badge badge-complete shrink-0">
+                            <i className="pulse-dot" /> Đang phát
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>{start.toLocaleDateString('vi-VN')} {start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="flex items-center gap-1"><Clock size={12} /> {durationLabel}</span>
+                        <span>{sess.category}</span>
+                      </div>
+                      <div className="session-stats">
+                        <span title="Lượt thả tim">
+                          <Heart size={13} className="text-coral" />
+                          <b>{(sess.hearts || 0).toLocaleString('vi-VN')}</b> tim
+                        </span>
+                        <span title="Tin nhắn chat">
+                          <MessageSquare size={13} />
+                          <b>{(sess.chat_messages || 0).toLocaleString('vi-VN')}</b> tin nhắn
+                        </span>
+                        <span title="Số người đã chat">
+                          <Users size={13} />
+                          <b>{(sess.unique_chatters || 0).toLocaleString('vi-VN')}</b> người chat
+                        </span>
+                      </div>
+                    </div>
+                    {/* Action buttons */}
+                    <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
+                      <button
+                        className="outline-small"
+                        title="Xem chat của buổi này"
+                        onClick={() => loadSessionChat(sess.id)}
+                      >
+                        <MessageSquare size={13} />
+                        <span>Chat</span>
+                      </button>
+                      {sess.replay_video_id && (
+                        <button
+                          className="page-btn"
+                          onClick={() => router.push(`/watch/${sess.replay_video_id}`)}
+                          title="Xem replay video"
+                        >
+                          <Film size={13} />
+                          <span>Replay</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Expanded chat panel */}
+                  {isSelected && (
+                    <div style={{ marginTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1rem' }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--color-muted-foreground)', marginBottom: '0.5rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                        <MessageSquare size={12} /> Chat của buổi này
+                      </div>
+                      {chatLoading ? (
+                        <div className="flex items-center gap-2 text-muted-foreground text-xs">
+                          <Loader2 size={13} className="animate-spin" /> Đang tải chat...
+                        </div>
+                      ) : sessionChat.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">Không có tin nhắn chat nào trong buổi này.</p>
+                      ) : (
+                        <div style={{ maxHeight: 260, overflowY: 'auto', display:'flex', flexDirection:'column', gap:'0.4rem' }}>
+                          {sessionChat.map((msg, i) => (
+                            <div key={i} style={{ display:'flex', gap:'0.5rem', fontSize:'0.8rem' }}>
+                              <span style={{ color:'var(--color-primary)', fontWeight:600, flexShrink:0 }}>
+                                {msg.user.name}</span>
+                              <span style={{ color:'rgba(255,255,255,0.7)' }}>{msg.text}</span>
+                              <span style={{ color:'var(--color-muted-foreground)', marginLeft:'auto', flexShrink:0, fontSize:'0.7rem' }}>{msg.created_at}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   Bookmark,
   Eye,
-  Sparkles,
   ListVideo,
   ThumbsUp,
   Share2,
@@ -258,7 +257,7 @@ export function WatchView({ id }: WatchViewProps) {
 
         <div className="flex items-center gap-2">
           <span className="flix-tag bg-coral/15 text-coral border border-coral/30 text-xs px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5">
-            <Sparkles size={13} /> {item.category || 'Video'}
+            {item.category || 'Video'}
           </span>
         </div>
       </div>
@@ -445,7 +444,7 @@ export function WatchView({ id }: WatchViewProps) {
                 >
                   <div className="upnext-thumb">
                     <img src={v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'} alt={v.title} />
-                    <span className="duration-tag">{v.duration || '00:00'}</span>
+                    {v.duration && <span className="duration-tag">{v.duration}</span>}
                     <div className="thumb-hover-overlay">
                       <Play size={18} className="text-white fill-white" />
                     </div>

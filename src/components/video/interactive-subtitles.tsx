@@ -228,7 +228,7 @@ export function InteractiveSubtitles({
             {/* Content Body */}
             <div className="space-y-3 text-left">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 bg-white/5 px-2 py-0.5 rounded">
+                <span className="text-[11.5px] font-bold uppercase tracking-wider text-zinc-400 bg-white/5 px-2 py-0.5 rounded">
                   {selectedWord.partOfSpeech}
                 </span>
                 <p className="text-sm font-semibold text-white mt-1 leading-snug">
@@ -238,7 +238,7 @@ export function InteractiveSubtitles({
 
               {/* Multilingual Dictionaries Grid */}
               <div className="p-3 bg-zinc-900/90 rounded-2xl border border-white/10 space-y-2">
-                <span className="text-[10px] font-bold text-coral uppercase tracking-wider flex items-center gap-1">
+                <span className="text-[11.5px] font-bold text-coral uppercase tracking-wider flex items-center gap-1">
                   <Languages size={12} /> Bản dịch đa ngôn ngữ (Từ điển AI đa ngôn ngữ):
                 </span>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
@@ -278,7 +278,7 @@ export function InteractiveSubtitles({
               </div>
 
               <div className="p-3 bg-zinc-900/80 rounded-2xl border border-white/5 space-y-1">
-                <span className="text-[10px] font-bold text-coral uppercase tracking-wider">
+                <span className="text-[11.5px] font-bold text-coral uppercase tracking-wider">
                   Ví dụ minh họa:
                 </span>
                 <p className="text-xs text-zinc-300 italic">
@@ -304,7 +304,7 @@ export function InteractiveSubtitles({
                 className={`px-4 py-2 text-xs font-bold rounded-2xl flex items-center gap-1.5 transition-all shadow ${
                   savedSuccess
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 text-white'
+                    : 'bg-coral hover:brightness-110 text-white'
                 }`}
               >
                 {savedSuccess ? (

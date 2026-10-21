@@ -27,9 +27,8 @@ export function StreamerDashboard() {
     <div className="content-view">
       <div className="page-intro">
         <div>
-          <p className="eyebrow">Studio streamer</p>
-          <h1>Chào buổi sáng, Nhà sáng tạo</h1>
-          <p>Đây là tình hình kênh của bạn.</p>
+          <h1>Studio</h1>
+          <p>Video, lượt xem và livestream của kênh bạn.</p>
         </div>
         <button className="coral-button" onClick={() => router.push('/live')}>
           <Radio size={16} /> Phát trực tiếp
@@ -40,7 +39,7 @@ export function StreamerDashboard() {
         <div>
           <small>Tổng số video</small>
           <strong>{totalVideos}</strong>
-          <span>Toàn bộ Studio Library</span>
+          <span>Trong thư viện</span>
         </div>
         <div>
           <small>Tổng lượt xem</small>
@@ -51,7 +50,7 @@ export function StreamerDashboard() {
 
       <div className="dashboard-grid">
         <section className="studio-panel chart-studio">
-          <SectionTitle eyebrow="Phân tích kênh" title="Tổng quan khán giả" />
+          <SectionTitle title="Tổng quan khán giả" />
           <div className="analytics-total">
             <strong>{formatViews(recentVideos.reduce((acc, v) => acc + (v.views || 0), 0))}</strong>
             <span>tổng lượt xem (5 video gần nhất)</span>
@@ -65,7 +64,7 @@ export function StreamerDashboard() {
         </section>
 
         <section className="studio-panel quick-actions">
-          <SectionTitle eyebrow="Lối tắt" title="Tạo nội dung mới" />
+          <SectionTitle title="Tạo nội dung mới" />
           <button onClick={() => router.push('/upload')}>
             <UploadCloud size={20} />
             <span>
@@ -87,7 +86,6 @@ export function StreamerDashboard() {
 
       <section className="studio-panel jobs-panel">
         <SectionTitle
-          eyebrow="Quy trình nội dung"
           title="Video của bạn"
           action="Quản lý tất cả"
           onActionClick={() => router.push('/videos')}
@@ -98,10 +96,10 @@ export function StreamerDashboard() {
               <div className="job-row" key={v.id}>
                 <div className="job-thumb">
                   <img
-                    src={v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80'}
+                    src={v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'}
                     alt={v.title}
                   />
-                  <span>{v.duration || '12:00'}</span>
+                  {v.duration && <span>{v.duration}</span>}
                 </div>
                 <div className="job-title">
                   <strong>{v.title}</strong>
@@ -120,7 +118,7 @@ export function StreamerDashboard() {
             ))
           ) : (
             <div className="p-6 text-center text-xs text-zinc-400">
-              Chưa có video nào trong Studio Library. Hãy bấm &quot;Tải video lên&quot; để tải video đầu tiên.
+              Chưa có video nào trong thư viện. Hãy bấm &quot;Tải video lên&quot; để tải video đầu tiên.
             </div>
           )}
         </div>

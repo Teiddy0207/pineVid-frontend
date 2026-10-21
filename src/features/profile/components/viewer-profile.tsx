@@ -52,7 +52,7 @@ function toVideoItem(v: BackendVideoResponse): VideoItem {
     image: v.thumbnail_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80',
     views: formatViews(v.views),
     time: formatRelativeTime(v.created_at),
-    duration: v.duration || '12:45',
+    duration: v.duration || '',
     category: v.category || 'Film',
   }
 }
@@ -202,7 +202,6 @@ export function ViewerProfile() {
       <div className="profile-hero">
         <Avatar text={initials} image={profile?.avatar} size="large" />
         <div className="profile-meta">
-          <p className="eyebrow">Hồ sơ của bạn</p>
           <h1>{username}</h1>
           <p>@{email.split('@')[0]} · {profile?.created_at ? `Đã tham gia ${new Date(profile.created_at).toLocaleDateString()}` : 'Đã tham gia tháng 8 năm 2026'}</p>
         </div>
@@ -224,7 +223,7 @@ export function ViewerProfile() {
       {isEditing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl relative">
-            <h2 className="text-xl font-bold text-white mb-1">Chỉnh Sửa Hồ Sơ</h2>
+            <h2 className="text-xl font-bold text-white mb-1">Chỉnh sửa hồ sơ</h2>
             <p className="text-xs text-zinc-400 mb-6">Cập nhật thông tin cá nhân và tải ảnh đại diện lên MinIO S3.</p>
 
             {/* Interactive Image Cropper Modal */}
@@ -280,7 +279,7 @@ export function ViewerProfile() {
                       type="button"
                       onClick={handleApplyCrop}
                       disabled={uploadingAvatar || cropping}
-                      className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white flex items-center gap-1.5 shadow-lg shadow-rose-500/20"
+                      className="coral-button px-4 py-1.5 rounded-xl text-xs font-bold bg-coral text-white flex items-center gap-1.5"
                     >
                       {uploadingAvatar ? (
                         <>
@@ -362,9 +361,9 @@ export function ViewerProfile() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="coral-button px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-coral to-rose-500 text-white"
+                  className="coral-button px-5 py-2 rounded-xl text-xs font-bold bg-coral text-white"
                 >
-                  {saving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                  {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
                 </button>
               </div>
             </form>
@@ -403,15 +402,6 @@ export function ViewerProfile() {
       </div>
 
       <SectionTitle
-        eyebrow={
-          activeTab === 'history'
-            ? 'Đã xem gần đây'
-            : activeTab === 'following'
-            ? 'Kênh đã đăng ký'
-            : activeTab === 'preferences'
-            ? 'Cá nhân hoá gợi ý'
-            : 'Nội dung đã lưu'
-        }
         title={
           activeTab === 'history'
             ? 'Tiếp tục từ nơi bạn đã dừng lại'
@@ -443,7 +433,7 @@ export function ViewerProfile() {
                     onClick={() => togglePreferenceCategory(name)}
                     className={`text-left p-4 rounded-2xl border transition-all ${
                       isSelected
-                        ? 'border-coral bg-coral/10 shadow-lg shadow-coral/10'
+                        ? 'border-coral bg-coral/10'
                         : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
                     }`}
                   >

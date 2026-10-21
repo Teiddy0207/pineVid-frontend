@@ -695,15 +695,15 @@ export function Player({
               {isLivestream ? (
                 <>
                   <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-4 text-rose-500">
-                    <Radio size={32} className="animate-pulse" />
+                    <Radio size={32} />
                   </div>
 
-                  <span className="text-xs uppercase tracking-widest font-bold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full mb-3">
-                    Streamer Đang Ngoại Tuyến
+                  <span className="text-xs font-semibold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-full mb-3">
+                    Streamer đang ngoại tuyến
                   </span>
 
                   <h3 className="font-bold text-xl text-white mb-2">
-                    {item?.title || 'Phòng Stream Đang Chờ Luồng Phát'}
+                    {item?.title || 'Phòng stream đang chờ luồng phát'}
                   </h3>
 
                   <p className="text-xs text-gray-400 mb-6 leading-relaxed">
@@ -716,12 +716,12 @@ export function Player({
                     <Film size={32} />
                   </div>
 
-                  <span className="text-xs uppercase tracking-widest font-bold text-coral bg-coral/15 border border-coral/30 px-3 py-1 rounded-full mb-3">
-                    VOD Đang Chờ Transcode
+                  <span className="text-xs font-semibold text-coral bg-coral/15 border border-coral/30 px-3 py-1 rounded-full mb-3">
+                    Video đang được xử lý
                   </span>
 
                   <h3 className="font-bold text-xl text-white mb-2">
-                    {item?.title || 'Video Chưa Sẵn Sàng Stream'}
+                    {item?.title || 'Video chưa sẵn sàng'}
                   </h3>
 
                   <p className="text-xs text-gray-400 mb-6 leading-relaxed">
@@ -733,7 +733,7 @@ export function Player({
               <div className="flex items-center gap-3 flex-wrap justify-center">
                 <button
                   onClick={handlePlayDemoStream}
-                  className="coral-button px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-gradient-to-r from-coral to-rose-500 text-white shadow-lg shadow-coral/30 hover:brightness-110 transition-all"
+                  className="coral-button px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 bg-coral text-white hover:brightness-110 transition-all"
                 >
                   <Play size={15} fill="currentColor" /> Xem Video Mẫu (Demo Player)
                 </button>

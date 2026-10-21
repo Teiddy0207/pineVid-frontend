@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Sparkles, Menu, Search, Bell, Video, Upload, Radio } from 'lucide-react'
+import { Play, Menu, Search, Bell, Video, Upload, Radio } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { Role } from '@/src/types'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
@@ -207,7 +207,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
 
         <Link href="/" className="wordmark">
           <span>
-            <Sparkles size={17} />
+            <Play size={14} fill="currentColor" />
           </span>
           PipeVid
         </Link>
@@ -238,7 +238,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                 <Search size={12} /> Kết quả gợi ý cho "{searchQuery}"
               </span>
               {isSearching && (
-                <span className="text-[10px] text-zinc-400 animate-pulse">Đang tìm kiếm...</span>
+                <span className="text-[11.5px] text-zinc-400 animate-pulse">Đang tìm kiếm...</span>
               )}
             </div>
 
@@ -261,9 +261,11 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                         alt={v.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[9px] font-bold px-1.5 py-0.5 rounded backdrop-blur-sm">
-                        {v.duration || '03:45'}
-                      </span>
+                      {v.duration && (
+                        <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[11.5px] font-bold px-1.5 py-0.5 rounded backdrop-blur-sm">
+                          {v.duration}
+                        </span>
+                      )}
                     </div>
 
                     {/* Meta & Title */}
@@ -271,12 +273,12 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                       <h4 className="text-xs font-bold text-white group-hover:text-coral transition-colors line-clamp-1">
                         {v.title}
                       </h4>
-                      <div className="flex items-center gap-2 text-[10px] text-zinc-400">
+                      <div className="flex items-center gap-2 text-[11.5px] text-zinc-400">
                         <span className="font-semibold text-zinc-300 truncate">
                           {v.creator?.name || 'Creator'}
                         </span>
                         <span>•</span>
-                        <span className="px-1.5 py-0.5 bg-coral/15 text-coral rounded-md font-bold text-[9px]">
+                        <span className="px-1.5 py-0.5 bg-coral/15 text-coral rounded-md font-bold text-[11.5px]">
                           {v.category || 'VOD'}
                         </span>
                         <span>•</span>
@@ -288,7 +290,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
               ) : (
                 <div className="py-6 text-center text-xs text-zinc-400 space-y-1">
                   <p>Không tìm thấy video nào cho "{searchQuery}"</p>
-                  <p className="text-[10px] text-zinc-500">Thử tìm kiếm tên chuyên mục như "Gaming", "Science", "Esports"</p>
+                  <p className="text-[11.5px] text-zinc-500">Thử tìm kiếm tên chuyên mục như "Gaming", "Science", "Esports"</p>
                 </div>
               )}
             </div>
@@ -331,7 +333,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
             <Bell size={18} />
             {unreadCount > 0 && (
               <span
-                className={`absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-extrabold text-[10px] rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 ${
+                className={`absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-extrabold text-[11.5px] rounded-full flex items-center justify-center shadow-lg shadow-rose-500/50 ${
                   bellBounce ? 'animate-bounce' : ''
                 }`}
               >
@@ -351,14 +353,14 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                   {unreadCount > 0 && (
                     <button
                       onClick={handleMarkAllRead}
-                      className="text-[10px] text-zinc-400 hover:text-white transition-colors"
+                      className="text-[11.5px] text-zinc-400 hover:text-white transition-colors"
                     >
                       Đánh dấu tất cả
                     </button>
                   )}
                   <button
                     onClick={() => setShowNotifDropdown(false)}
-                    className="text-[10px] text-zinc-400 hover:text-white transition-colors"
+                    className="text-[11.5px] text-zinc-400 hover:text-white transition-colors"
                   >
                     Đóng
                   </button>
@@ -392,7 +394,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                           <h5 className="text-xs font-bold text-white group-hover:text-coral transition-colors line-clamp-1">
                             {n.title}
                           </h5>
-                          <span className="text-[9px] text-zinc-400 font-mono">
+                          <span className="text-[11.5px] text-zinc-400 font-mono">
                             {new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -406,7 +408,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                   <div className="py-8 text-center text-xs text-zinc-400 space-y-1">
                     <Bell size={24} className="mx-auto text-zinc-600 mb-2" />
                     <p>Chưa có thông báo nào</p>
-                    <p className="text-[10px] text-zinc-500">Thông báo Go-Live hoặc Video mới từ kênh theo dõi sẽ xuất hiện tại đây</p>
+                    <p className="text-[11.5px] text-zinc-500">Thông báo Go-Live hoặc Video mới từ kênh theo dõi sẽ xuất hiện tại đây</p>
                   </div>
                 )}
               </div>
@@ -427,7 +429,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
           className="header-cta coral-button rounded-xl gap-1.5 font-bold px-3 py-1.5 flex items-center text-xs text-white bg-gradient-to-r from-rose-600 to-coral hover:brightness-110 shadow-lg shadow-rose-500/25 transition-all"
           aria-label="Phát trực tiếp"
         >
-          <Radio size={14} className="animate-pulse text-white" /> <span className="header-btn-label">Phát trực tiếp</span>
+          <Radio size={14} /> <span className="header-btn-label">Phát trực tiếp</span>
         </Link>
 
         {/* Upload Video Button */}

@@ -72,7 +72,6 @@ export function AdminDashboardView() {
     <div>
       <div className="page-intro">
         <div>
-          <p className="eyebrow">Tổng quan</p>
           <h1>Hệ thống PipeVid</h1>
           <p>Kênh, nội dung và hạ tầng transcode toàn hệ thống.</p>
         </div>
@@ -118,7 +117,7 @@ export function AdminDashboardView() {
 
       <div className="dashboard-grid">
         <section className="studio-panel">
-          <SectionTitle eyebrow="Nội dung" title="Phân bổ theo thể loại" />
+          <SectionTitle title="Phân bổ theo thể loại" />
           <div className="flex flex-col gap-3 mt-2">
             {CATEGORY_ORDER.map((cat) => {
               const count = categoryMap.get(cat) || 0
@@ -128,7 +127,7 @@ export function AdminDashboardView() {
                   <span className="w-20 shrink-0 text-xs text-zinc-300 font-medium">{cat}</span>
                   <div className="flex-1 h-2.5 rounded-full bg-zinc-800/80 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-violet-500 transition-all"
+                      className="h-full rounded-full bg-coral transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -142,7 +141,7 @@ export function AdminDashboardView() {
         </section>
 
         <section className="studio-panel quick-actions">
-          <SectionTitle eyebrow="Hạ tầng" title="Worker transcode" />
+          <SectionTitle title="Worker transcode" />
           {workers.length > 0 ? (
             <div className="flex flex-col gap-2 mt-2">
               {workers.map((w) => (
@@ -154,7 +153,7 @@ export function AdminDashboardView() {
                     <Radio size={13} className="text-emerald-400" />
                     {w.worker_id}
                   </div>
-                  <span className="text-[10px] text-zinc-400">
+                  <span className="text-[11.5px] text-zinc-400">
                     CPU {w.cpu_usage.toFixed(0)}% · RAM {w.ram_usage.toFixed(0)}%
                   </span>
                 </div>
@@ -170,7 +169,6 @@ export function AdminDashboardView() {
 
       <section className="studio-panel jobs-panel">
         <SectionTitle
-          eyebrow="Tài khoản"
           title={`Người dùng${usersTotalItems ? ` (${usersTotalItems})` : ''}`}
         />
         {loadingUsers ? (
@@ -199,9 +197,9 @@ export function AdminDashboardView() {
                       <td className="py-2.5 pr-4 text-zinc-400">{u.email}</td>
                       <td className="py-2.5 pr-4">
                         <span
-                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                          className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-bold ${
                             u.role === 'admin'
-                              ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30'
+                              ? 'bg-coral/15 text-coral border border-coral/30'
                               : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
                           }`}
                         >

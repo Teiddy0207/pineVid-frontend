@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Sparkles, X, Home, Users, UserRound, Video, Eye, LogOut, LogIn, Radio, Tv, Upload, Clapperboard } from 'lucide-react'
+import { Play, X, Home, Users, UserRound, Video, Eye, LogOut, LogIn, Radio, Tv, Upload, Clapperboard } from 'lucide-react'
 import { Role } from '@/src/types'
 import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
@@ -40,7 +40,7 @@ export function MobileNav({ open, onClose, role, setRole }: MobileNavProps) {
         <div className="mobile-nav-head">
           <span className="wordmark">
             <span>
-              <Sparkles size={17} />
+              <Play size={14} fill="currentColor" />
             </span>
             PipeVid
           </span>
@@ -57,7 +57,7 @@ export function MobileNav({ open, onClose, role, setRole }: MobileNavProps) {
             <Clapperboard size={17} /> Reels
           </Link>
           <Link href="/live" onClick={onClose} className="text-rose-400 font-bold flex items-center gap-2">
-            <Radio size={17} className="animate-pulse text-rose-500" /> Phát trực tiếp (Studio Streamer)
+            <Radio size={17} /> Phát trực tiếp
           </Link>
           <Link href="/live/1" onClick={onClose}>
             <Tv size={17} /> Phòng phát trực tiếp

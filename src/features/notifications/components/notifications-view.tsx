@@ -85,7 +85,6 @@ export function NotificationsView() {
   return (
     <div className="content-view">
       <SectionTitle
-        eyebrow="Thông báo"
         title={`Tất cả thông báo${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ''}`}
       />
 
