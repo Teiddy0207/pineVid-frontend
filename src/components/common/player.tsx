@@ -127,7 +127,9 @@ export function Player({
   useEffect(() => {
     let src = rawSrc
     if (src && src.startsWith('/')) {
-      if (src.startsWith('/live/') || src.startsWith('/hls-streams/live/')) {
+      if (src.startsWith('/v1/')) {
+        src = `${config.apiUrl.replace(/\/v1\/?$/, '')}${src}`
+      } else if (src.startsWith('/live/') || src.startsWith('/abr/') || src.startsWith('/hls-streams/live/')) {
         src = `${config.srsUrl}${src}`
       } else {
         src = `${config.minioUrl}${src}`
@@ -149,6 +151,10 @@ export function Player({
     if (!video || !activeSrc) return
 
     let hlsInstance: Hls | null = null
+    let liveRetry: ReturnType<typeof setTimeout> | undefined
+    let liveRetries = 0
+    let discoveryAttempts = 0
+    let disposed = false
     if (muted !== undefined) video.muted = muted
 
     if (Hls.isSupported() && activeSrc.includes('.m3u8')) {
@@ -156,7 +162,8 @@ export function Player({
         enableWorker: true,
         lowLatencyMode: true,
         manifestLoadingTimeOut: 4000,
-        manifestLoadingMaxRetry: 1,
+        manifestLoadingMaxRetry: isLivestream ? 6 : 1,
+        manifestLoadingRetryDelay: 2000,
       })
 
       hlsInstance.loadSource(activeSrc)
@@ -168,6 +175,27 @@ export function Player({
 
       hlsInstance.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
         setStreamError(false)
+        // Discover late renditions without restarting playback when the
+        // available quality list has not changed (e.g. a 480p source).
+        const discover = async () => {
+          if (disposed || discoveryAttempts++ >= 6) return
+          try {
+            const response = await fetch(activeSrc, { cache: 'no-store' })
+            if (response.ok) {
+              const master = await response.text()
+              const count = (master.match(/#EXT-X-STREAM-INF:/g) || []).length
+              if (!disposed && count > data.levels.length) {
+                hlsInstance?.loadSource(activeSrc)
+                return
+              }
+            }
+          } catch { /* The current rendition can keep playing. */ }
+          if (!disposed) liveRetry = setTimeout(discover, 5000)
+        }
+        if (isLivestream && activeSrc.includes('/master.m3u8') && data.levels.length < 3 && discoveryAttempts < 6) {
+          clearTimeout(liveRetry)
+          liveRetry = setTimeout(discover, 5000)
+        }
         // One entry per rendition in the master playlist (720p, 480p, …),
         // highest first; a rendition without a height can't be labelled.
         setQualityLevels(
@@ -183,6 +211,13 @@ export function Player({
 
       hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) {
+          if (isLivestream && data.type === Hls.ErrorTypes.NETWORK_ERROR && liveRetries++ < 6) {
+            clearTimeout(liveRetry)
+            liveRetry = setTimeout(() => hlsInstance?.loadSource(activeSrc), 3000)
+            return
+          }
+          clearTimeout(liveRetry)
+          disposed = true
           console.info(`[Player] Media source ${activeSrc} unreachable.`)
           hlsInstance?.destroy()
           if (!isPlayingDemo) {
@@ -192,6 +227,8 @@ export function Player({
       })
 
       return () => {
+        disposed = true
+        clearTimeout(liveRetry)
         if (hlsInstance) {
           hlsInstance.destroy()
         }
