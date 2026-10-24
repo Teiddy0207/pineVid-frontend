@@ -418,16 +418,16 @@ export function WatchView({ id }: WatchViewProps) {
             )}
           </div>
 
-          {id && videoData?.replay_session_id && videoData?.replay_started_at && (
-            <ReplayChat key={id} videoId={id} startedAt={videoData.replay_started_at} currentTimeSec={currentTimeSec} />
-          )}
-
           {/* Realtime Comments Section Component */}
           {id && <CommentsSection videoId={id} />}
         </div>
 
         {/* Smart Sidebar: Up Next Queue List */}
         <aside className="watch-sidebar">
+          {id && videoData?.replay_session_id && videoData?.replay_started_at && (
+            <ReplayChat key={id} videoId={id} startedAt={videoData.replay_started_at} currentTimeSec={currentTimeSec} />
+          )}
+
           <div className="sidebar-tab-switcher">
             <button className="active">
               <ListVideo size={15} /> Danh sách phát tiếp theo

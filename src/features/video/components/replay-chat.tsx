@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@/src/lib/api/client'
 import type { PageResponse } from '@/src/lib/api/video'
+import { Avatar } from '@/src/components/common/avatar'
 
 interface ReplayMessage {
   id: number
@@ -58,16 +59,21 @@ export function ReplayChat({ videoId, startedAt, currentTimeSec }: {
   }, [lastId])
 
   return (
-    <section className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/50" aria-label="Phát lại trò chuyện">
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/50" aria-label="Phát lại trò chuyện">
       <div className="border-b border-white/10 px-4 py-3">
         <h2 className="font-semibold text-white">Trò chuyện trong buổi phát trực tiếp</h2>
-        <p className="mt-1 text-xs text-zinc-400">Tin nhắn được phát lại theo thời gian video. Tua video để xem cuộc trò chuyện tại thời điểm đó.</p>
       </div>
-      <div ref={panel} className="max-h-80 overflow-y-auto p-4 space-y-3">
+      <div ref={panel} className="h-80 overflow-y-auto p-4 space-y-3">
         {visible.map((message) => {
           const seconds = Math.max(0, Math.floor((Date.parse(message.sent_at) - start) / 1000))
           return (
             <div key={message.id} className="flex items-start gap-2 text-sm">
+              <span className="shrink-0">
+                <Avatar
+                  text={message.user.name.slice(0, 1).toUpperCase() || 'U'}
+                  src={/^https?:\/\//.test(message.user.avatar) ? message.user.avatar : undefined}
+                />
+              </span>
               <span className="shrink-0 text-xs text-zinc-500 tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
               <p className="min-w-0 break-words text-zinc-200"><span className="mr-2 font-semibold text-coral">{message.user.name}</span>{message.text}</p>
             </div>

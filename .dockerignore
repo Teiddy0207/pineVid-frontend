@@ -6,3 +6,6 @@ node_modules
 !.env.example
 *.tsbuildinfo
 .idea
+
+# Build helpers do not affect the application image.
+build*.sh

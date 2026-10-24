@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-VERSION=0.0.14
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+export DOCKER_BUILDKIT=1
+
+VERSION=0.0.16
 IMAGE=ghcr.io/teiddy0207/pipevid-frontend:$VERSION
 
 docker build -f Dockerfile -t $IMAGE \
@@ -12,4 +15,4 @@ docker build -f Dockerfile -t $IMAGE \
 
 docker push $IMAGE
 
-docker image rm $IMAGE
+# Keep the image and BuildKit cache for subsequent builds.
