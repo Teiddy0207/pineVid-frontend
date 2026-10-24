@@ -7,6 +7,8 @@ import { VideoCard } from '@/src/components/common/video-card'
 import { SectionTitle } from '@/src/components/common/section-title'
 import { LiveBadge } from '@/src/components/common/live-badge'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { authApi } from '@/src/lib/api/auth'
+import { getAuthToken } from '@/src/lib/api/client'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { VideoItem } from '@/src/types'
 import { formatViews, formatRelativeTime } from '@/src/lib/utils/format'
@@ -50,6 +52,10 @@ export function HomeView() {
   const activeCategory = searchParams ? searchParams.get('category') || '' : ''
 
   const [videoItems, setVideoItems] = useState<VideoItem[]>([])
+  const [interestItems, setInterestItems] = useState<VideoItem[]>([])
+  const [suggestedItems, setSuggestedItems] = useState<VideoItem[]>([])
+  const [preferredCategories, setPreferredCategories] = useState<string[]>([])
+  const [preferencesFailed, setPreferencesFailed] = useState(false)
   const [liveStreamItems, setLiveStreamItems] = useState<VideoItem[]>([])
   const [trendingItems, setTrendingItems] = useState<VideoItem[]>([])
   const [searchResults, setSearchResults] = useState<VideoItem[]>([])
@@ -58,6 +64,7 @@ export function HomeView() {
   const [feedPage, setFeedPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
+  const feedGeneration = useRef(0)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   // Fetches just the live-streams strip — split out from the main feed
@@ -92,6 +99,8 @@ export function HomeView() {
   }, [])
 
   useEffect(() => {
+    feedGeneration.current += 1
+    setLoadingMore(false)
     setLoading(true)
     setFeedPage(1)
     setHasMore(true)
@@ -108,30 +117,61 @@ export function HomeView() {
       return
     }
 
-    // Otherwise fetch the feed (personalized, or category-filtered) & live streams
-    const feedFetch = activeCategory
-      ? videoApi.getPublicVideos(1, FEED_PAGE_SIZE, activeCategory)
-      : videoApi.getPersonalizedFeed(1, FEED_PAGE_SIZE)
+    let cancelled = false
+    setVideoItems([])
+    setInterestItems([])
+    setSuggestedItems([])
+    setPreferredCategories([])
+    setPreferencesFailed(false)
 
-    const fetchVideos = feedFetch
-      .then((res: any) => {
-        if (res.data && res.data.length > 0) {
-          const rawVideos: BackendVideoResponse[] = activeCategory
-            ? res.data
-            : res.data.map((r: any) => r.video)
-          setVideoItems(rawVideos.map(toVideoItem))
-          setHasMore(res.pagination ? res.pagination.total_pages > 1 : rawVideos.length >= FEED_PAGE_SIZE)
-        } else {
-          setVideoItems([])
-          setHasMore(false)
-        }
-      })
-      .catch((err) => console.error('Failed to load feed:', err))
+    const fetchVideos = async () => {
+      const newestPromise = videoApi.getPublicVideos(1, FEED_PAGE_SIZE, activeCategory)
+      const sectionsPromise = activeCategory ? Promise.resolve(null) : (async () => {
+        const preferencesPromise = getAuthToken()
+          ? authApi.getPreferences().then((res) => res.categories || []).catch(() => {
+              if (!cancelled) setPreferencesFailed(true)
+              return [] as string[]
+            })
+          : Promise.resolve([] as string[])
+        const [categories, feed] = await Promise.all([
+          preferencesPromise,
+          videoApi.getPersonalizedFeed(1, 50).catch(() => null),
+        ])
+        const categoryPages = await Promise.all(categories.map((category) =>
+          videoApi.getPublicVideos(1, 4, category)
+        ))
+        const interests = categoryPages.flatMap((res) => res.data || [])
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .filter((video, index, all) => all.findIndex((v) => v.id === video.id) === index)
+          .slice(0, 4)
+        const interestIds = new Set(interests.map((v) => v.id))
+        const suggestions = (feed?.data || []).map((item) => item.video)
+          .filter((video) => !interestIds.has(video.id)).slice(0, 4)
+        return { categories, interests, suggestions }
+      })()
+      const [newest, sections] = await Promise.allSettled([newestPromise, sectionsPromise])
+      if (cancelled) return
+      if (sections.status === 'fulfilled' && sections.value) {
+        setPreferredCategories(sections.value.categories)
+        setInterestItems(sections.value.interests.map(toVideoItem))
+        setSuggestedItems(sections.value.suggestions.map(toVideoItem))
+      } else if (sections.status === 'rejected') {
+        setPreferencesFailed(true)
+      }
+      if (newest.status === 'fulfilled') {
+        setVideoItems((newest.value.data || []).map(toVideoItem))
+        setHasMore(newest.value.pagination.total_pages > 1)
+      } else {
+        setHasMore(false)
+        console.error('Failed to load community videos:', newest.reason)
+      }
+    }
 
-    const fetchStreams = fetchLiveStreams()
-
-    Promise.allSettled([fetchVideos, fetchStreams]).finally(() => setLoading(false))
-  }, [searchQuery, activeCategory])
+    Promise.allSettled([fetchVideos(), fetchLiveStreams()]).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [searchQuery, activeCategory, fetchLiveStreams])
 
   // Only needed to fill the "nobody's live" slot, so fetch it once no live
   // streams came back — not on every load, and not duplicating the main
@@ -157,28 +197,26 @@ export function HomeView() {
   }, [])
 
   const loadMoreFeed = useCallback(() => {
-    if (loadingMore || !hasMore || searchQuery.trim()) return
+    if (loading || loadingMore || !hasMore || searchQuery.trim()) return
+    const generation = feedGeneration.current
     const nextPage = feedPage + 1
     setLoadingMore(true)
 
-    const feedFetch = activeCategory
-      ? videoApi.getPublicVideos(nextPage, FEED_PAGE_SIZE, activeCategory)
-      : videoApi.getPersonalizedFeed(nextPage, FEED_PAGE_SIZE)
-
-    feedFetch
-      .then((res: any) => {
-        const rawVideos: BackendVideoResponse[] = activeCategory
-          ? res.data || []
-          : (res.data || []).map((r: any) => r.video)
+    videoApi.getPublicVideos(nextPage, FEED_PAGE_SIZE, activeCategory)
+      .then((res) => {
+        if (generation !== feedGeneration.current) return
+        const rawVideos = res.data || []
         if (rawVideos.length > 0) {
-          setVideoItems((prev) => [...prev, ...rawVideos.map(toVideoItem)])
-          setFeedPage(nextPage)
+          setVideoItems((prev) => [...prev, ...rawVideos.map(toVideoItem).filter((item) => !prev.some((v) => v.id === item.id))])
         }
+        setFeedPage(nextPage)
         setHasMore(res.pagination ? nextPage < res.pagination.total_pages : rawVideos.length >= FEED_PAGE_SIZE)
       })
       .catch((err) => console.error('Failed to load more videos:', err))
-      .finally(() => setLoadingMore(false))
-  }, [activeCategory, feedPage, hasMore, loadingMore, searchQuery])
+      .finally(() => {
+        if (generation === feedGeneration.current) setLoadingMore(false)
+      })
+  }, [activeCategory, feedPage, hasMore, loading, loadingMore, searchQuery])
 
   // Infinite scroll: observe a sentinel below the feed grid.
   useEffect(() => {
@@ -212,6 +250,8 @@ export function HomeView() {
   }
 
   const featuredStream = liveStreamItems[0]
+  const sectionIds = new Set([...interestItems, ...suggestedItems].map((item) => item.id))
+  const communityItems = activeCategory ? videoItems : videoItems.filter((item) => !sectionIds.has(item.id))
 
   return (
     <div className="home-view">
@@ -370,6 +410,33 @@ export function HomeView() {
             )}
           </section>
 
+          {!activeCategory && (
+            <>
+              <section className="mt-8">
+                <SectionTitle title="Xem theo sở thích của bạn" action="Chọn sở thích" onActionClick={() => router.push('/onboarding/categories?next=/')} />
+                {loading ? <SkeletonGrid count={4} /> : interestItems.length > 0 ? (
+                  <div className="video-grid">
+                    {interestItems.map((item) => <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />)}
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl bg-zinc-900/50 border border-white/10 text-sm text-zinc-400">
+                    {preferencesFailed ? 'Chưa tải được sở thích. Vui lòng tải lại trang để thử lại.' : preferredCategories.length > 0
+                      ? 'Chưa có video thuộc thể loại bạn quan tâm. Hãy khám phá thêm các video bên dưới.'
+                      : 'Chọn thể loại bạn quan tâm để xem video phù hợp với sở thích.'}
+                  </div>
+                )}
+              </section>
+              <section className="mt-8">
+                <SectionTitle title="Có thể bạn cũng thích" />
+                {loading ? <SkeletonGrid count={4} /> : suggestedItems.length > 0 ? (
+                  <div className="video-grid">
+                    {suggestedItems.map((item) => <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />)}
+                  </div>
+                ) : <p className="text-sm text-zinc-400">Chưa có thêm video để gợi ý. Hãy khám phá video mới từ cộng đồng bên dưới.</p>}
+              </section>
+            </>
+          )}
+
           <section className="mt-8">
             <SectionTitle
               title={activeCategory ? `Video trong ${activeCategory}` : 'Mới từ cộng đồng'}
@@ -378,10 +445,10 @@ export function HomeView() {
             />
             {loading ? (
               <SkeletonGrid />
-            ) : videoItems.length > 0 ? (
+            ) : communityItems.length > 0 || hasMore ? (
               <>
                 <div className="video-grid">
-                  {videoItems.map((item) => (
+                  {communityItems.map((item) => (
                     <VideoCard key={item.id} item={item} onClick={() => handleWatch(item.id)} />
                   ))}
                 </div>
@@ -392,10 +459,10 @@ export function HomeView() {
               <div className="p-8 rounded-2xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-4">
                 <Film size={36} className="text-zinc-500 mb-3" />
                 <h3 className="text-white font-semibold mb-1 text-sm">
-                  {activeCategory ? `Chưa có video nào trong danh mục ${activeCategory}` : 'Chưa có video VOD nào trong kho dữ liệu'}
+                  {activeCategory ? `Chưa có video nào trong danh mục ${activeCategory}` : videoItems.length > 0 ? 'Bạn đã xem hết danh sách video mới ở các mục phía trên' : 'Chưa có video nào từ cộng đồng'}
                 </h3>
                 <p className="text-xs text-zinc-400 max-w-sm mb-4">
-                  Hãy tải lên video đầu tiên của bạn để thử nghiệm Pipeline Transcode HLS tự động!
+                  Chia sẻ video của bạn để cộng đồng cùng khám phá.
                 </p>
                 <button
                   onClick={() => router.push('/upload')}

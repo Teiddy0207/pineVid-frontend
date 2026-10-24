@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { MoreHorizontal, Send, Heart } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
 import { livestreamApi } from '@/src/lib/api/livestream'
@@ -31,6 +31,29 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
   const [heartCount, setHeartCount] = useState(0)
   const [hearting, setHearting] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
+
+  const feedRef = useRef<HTMLDivElement>(null)
+  const followLatestRef = useRef(true)
+  const [followingLatest, setFollowingLatest] = useState(true)
+
+  const scrollToLatest = () => {
+    followLatestRef.current = true
+    setFollowingLatest(true)
+    const feed = feedRef.current
+    if (feed) feed.scrollTop = feed.scrollHeight
+  }
+
+  // Scroll only this panel. Reading earlier messages must not move the page
+  // or pull the reader back down each time another message arrives.
+  useLayoutEffect(() => {
+    followLatestRef.current = true
+    setFollowingLatest(true)
+  }, [streamId])
+
+  useLayoutEffect(() => {
+    const feed = feedRef.current
+    if (feed && followLatestRef.current) feed.scrollTop = feed.scrollHeight
+  }, [messages])
 
   // Joining mid-broadcast: show the latest lines of the running session
   // (live-agg stores them within ~10 ms), then let SSE append new ones.
@@ -168,7 +191,17 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
       </div>
 
       {/* Messages Feed */}
-      <div className="chat-messages flex-1 overflow-y-auto p-4 space-y-3">
+      <div
+        ref={feedRef}
+        className="chat-messages flex-1 min-h-0 overflow-y-auto p-4 space-y-3"
+        onScroll={() => {
+          const feed = feedRef.current
+          if (!feed) return
+          const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 48
+          followLatestRef.current = nearBottom
+          setFollowingLatest(nearBottom)
+        }}
+      >
         {messages.length > 0 ? (
           messages.map((m, i) => (
             <div className="chat-message flex items-start gap-2.5 text-xs text-gray-200" key={`${m.user}-${i}`}>
@@ -193,6 +226,16 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
           </div>
         )}
       </div>
+
+      {!followingLatest && messages.length > 0 && (
+        <button
+          type="button"
+          onClick={scrollToLatest}
+          className="shrink-0 border-t border-white/10 bg-zinc-900 px-3 py-2 text-xs text-coral hover:bg-zinc-800"
+        >
+          ↓ Xuống tin nhắn mới nhất
+        </button>
+      )}
 
       {/* Footer Form & Heart Button */}
       <div className="chat-footer p-3 border-t border-white/10 bg-zinc-900/40">

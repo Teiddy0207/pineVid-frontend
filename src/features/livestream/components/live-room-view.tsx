@@ -20,6 +20,7 @@ import { Player } from '@/src/components/common/player'
 import { LiveBadge } from '@/src/components/common/live-badge'
 import { Avatar } from '@/src/components/common/avatar'
 import { SectionTitle } from '@/src/components/common/section-title'
+import { useLiveViewers } from '@/src/features/livestream/hooks/use-live-viewers'
 import { ChatPanel } from '@/src/features/livestream/components/chat-panel'
 
 interface LiveRoomViewProps {
@@ -120,7 +121,9 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
       .catch(() => {})
   }, [])
 
+  const liveViewers = useLiveViewers(streamData?.id, streamData?.is_live, streamData?.started_at)
   const streamItem = streamData
+  const viewersCount = liveViewers ?? streamData?.viewers_count ?? 0
 
   const uptime = useUptime(streamItem?.started_at)
 
@@ -284,7 +287,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
 
               <div className="cinema-stats flex items-center gap-4 text-sm text-gray-400 mt-1">
                 <span className="flex items-center gap-1.5 text-coral font-bold">
-                  <Users size={16} /> {(streamItem.viewers_count || 0).toLocaleString()} đang xem
+                  <Users size={16} /> {viewersCount.toLocaleString()} đang xem
                 </span>
                 <span>· Bắt đầu {streamItem.started_at ? new Date(streamItem.started_at).toLocaleTimeString() : 'Gần đây'}</span>
               </div>
@@ -374,7 +377,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
           <div className="watch-chat-col h-full">
             <ChatPanel
               streamId={streamItem.id}
-              viewersCount={streamItem.viewers_count || 0}
+              viewersCount={viewersCount}
               onHeartBroadcast={handleHeartBroadcast}
               onHeartTotal={setHeartCount}
             />
