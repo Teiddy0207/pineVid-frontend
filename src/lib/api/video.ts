@@ -8,6 +8,8 @@ export interface VideoCreator {
 }
 
 export interface BackendVideoResponse {
+  replay_session_id?: string
+  replay_started_at?: string
   id: string
   creator: VideoCreator
   title: string

@@ -18,6 +18,7 @@ import { apiFetch, getAuthToken } from '@/src/lib/api/client'
 import { subscribeViewCount } from '@/src/lib/api/view-socket'
 import { Player } from '@/src/components/common/player'
 import { Avatar } from '@/src/components/common/avatar'
+import { ReplayChat } from './replay-chat'
 import { CommentsSection } from './comments-section'
 import { useToast } from '@/src/components/common/toast-provider'
 import { formatViews, formatRelativeTime } from '@/src/lib/utils/format'
@@ -52,6 +53,8 @@ export function WatchView({ id }: WatchViewProps) {
       .then((res) => setCurrentUser(res))
       .catch(() => {})
 
+    setCurrentTimeSec(0)
+    setVideoData(null)
     if (id) {
       videoApi
         .getVideoByID(id)
@@ -268,6 +271,7 @@ export function WatchView({ id }: WatchViewProps) {
           {/* Cinema Ambient Player Container */}
           <div className="cinema-player-wrapper relative">
             <Player
+              key={id}
               item={{
                 ...item,
                 live: false,
@@ -413,6 +417,10 @@ export function WatchView({ id }: WatchViewProps) {
               </div>
             )}
           </div>
+
+          {id && videoData?.replay_session_id && videoData?.replay_started_at && (
+            <ReplayChat key={id} videoId={id} startedAt={videoData.replay_started_at} currentTimeSec={currentTimeSec} />
+          )}
 
           {/* Realtime Comments Section Component */}
           {id && <CommentsSection videoId={id} />}
