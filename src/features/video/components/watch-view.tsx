@@ -32,6 +32,8 @@ interface WatchViewProps {
 export function WatchView({ id }: WatchViewProps) {
   const router = useRouter()
   const toast = useToast()
+  const [progressWritable, setProgressWritable] = useState(false)
+  const [resumePosition, setResumePosition] = useState<number | null>(null)
   const [videoData, setVideoData] = useState<any>(null)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [recommendations, setRecommendations] = useState<any[]>([])
@@ -55,11 +57,24 @@ export function WatchView({ id }: WatchViewProps) {
 
     setCurrentTimeSec(0)
     setVideoData(null)
+    setResumePosition(null)
+    setProgressWritable(false)
+    let disposed = false
+    if (id) {
+      const progress = getAuthToken() ? videoApi.getProgress(id) : Promise.resolve(null)
+      progress.then((p) => {
+        if (!disposed) {
+          setResumePosition(p && !p.completed ? p.position_seconds : 0)
+          setProgressWritable(p !== null)
+        }
+      })
+        .catch(() => { if (!disposed) setResumePosition(0) })
+    }
     if (id) {
       videoApi
         .getVideoByID(id)
         .then((res) => {
-          if (res) {
+          if (res && !disposed) {
             setVideoData(res)
             setLiked(!!res.is_liked)
             setLikeCount(res.likes_count || 0)
@@ -80,6 +95,7 @@ export function WatchView({ id }: WatchViewProps) {
         }
       })
       .catch((err) => console.error('Failed to load recommended videos:', err))
+    return () => { disposed = true }
   }, [id])
 
   // Count a view once the viewer has watched min_watch_seconds (a view
@@ -270,8 +286,10 @@ export function WatchView({ id }: WatchViewProps) {
         <div className="watch-main-col">
           {/* Cinema Ambient Player Container */}
           <div className="cinema-player-wrapper relative">
-            <Player
+            {videoData && videoData.id === id && resumePosition !== null && <Player
               key={id}
+              progressVideoId={progressWritable ? id : undefined}
+              initialPosition={resumePosition}
               item={{
                 ...item,
                 live: false,
@@ -284,7 +302,7 @@ export function WatchView({ id }: WatchViewProps) {
               onToggleTheater={() => setTheaterMode((v) => !v)}
               onTimeUpdate={setCurrentTimeSec}
               onEnded={handlePlaybackEnded}
-            />
+            />}
             {/* Multilingual Subtitles Overlay */}
             <InteractiveSubtitles
               category={item.category || 'Education'}

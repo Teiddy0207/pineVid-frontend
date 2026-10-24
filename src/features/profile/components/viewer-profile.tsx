@@ -45,6 +45,10 @@ const PREFERENCE_CATEGORIES = [
 function toVideoItem(v: BackendVideoResponse): VideoItem {
   return {
     id: v.id,
+    position_seconds: v.position_seconds,
+    duration_seconds: v.duration_seconds,
+    hls_url: v.hls_url,
+    completed: v.completed,
     title: v.title,
     creator: v.creator?.name || 'Nhà sáng tạo',
     avatar: v.creator?.name ? v.creator.name.slice(0, 2).toUpperCase() : 'NS',

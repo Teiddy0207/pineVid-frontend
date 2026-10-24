@@ -20,6 +20,12 @@ interface VideoCardProps {
 
 export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
   const toast = useToast()
+  const [previewDuration, setPreviewDuration] = useState(0)
+  const durationSeconds = item.duration_seconds || previewDuration || item.duration.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+  const watchedPercent = item.completed ? 100 : durationSeconds > 0 ? Math.min(100, ((item.position_seconds || 0) / durationSeconds) * 100) : 0
+  const hasProgress = !!item.completed || (item.position_seconds || 0) > 0
+  const position = Math.floor(item.position_seconds || 0)
+  const resumeTime = `${Math.floor(position / 60)}:${String(position % 60).padStart(2, '0')}`
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const previewVideoRef = useRef<HTMLVideoElement>(null)
@@ -64,7 +70,7 @@ export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
     let hlsInstance: Hls | null = null
 
     if (Hls.isSupported() && previewSrc.includes('.m3u8')) {
-      hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true })
+      hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, startPosition: item.position_seconds || 0 })
       hlsInstance.loadSource(previewSrc)
       hlsInstance.attachMedia(video)
       hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -81,7 +87,7 @@ export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
       video.removeAttribute('src')
       video.load()
     }
-  }, [previewActive, previewSrc])
+  }, [previewActive, previewSrc, item.position_seconds])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -139,9 +145,23 @@ export function VideoCard({ item, onClick, compact = false }: VideoCardProps) {
             muted
             loop
             playsInline
+            onLoadedMetadata={(e) => {
+              const video = e.currentTarget
+              if (Number.isFinite(video.duration)) {
+                setPreviewDuration(video.duration)
+                const position = item.completed ? 0 : item.position_seconds || 0
+                if (position > 0 && position < video.duration) video.currentTime = position
+              }
+            }}
           />
         )}
         {item.duration && <span className="duration">{item.duration}</span>}
+        {hasProgress && <>
+          <div className="watch-progress-label">{item.completed ? 'Đã xem xong' : `Tiếp tục từ ${resumeTime}`}</div>
+          {watchedPercent > 0 && <div className="watch-progress-track" role="progressbar" aria-label="Tiến độ đã xem" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(watchedPercent)}>
+            <div className="watch-progress-fill" style={{ width: `${watchedPercent}%` }} />
+          </div>}
+        </>}
         {item.live && <LiveBadge />}
         <div className="video-card-menu" ref={menuRef}>
           <button

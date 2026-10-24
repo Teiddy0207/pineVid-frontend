@@ -8,6 +8,9 @@ export interface VideoCreator {
 }
 
 export interface BackendVideoResponse {
+  duration_seconds?: number
+  position_seconds?: number
+  completed?: boolean
   replay_session_id?: string
   replay_started_at?: string
   id: string
@@ -61,7 +64,10 @@ export interface CommentPageResponse extends PageResponse<CommentItem> {
   total_all_count: number
 }
 
+export interface WatchProgress { position_seconds: number; completed: boolean; version: string }
+
 export const videoApi = {
+  getProgress: (id: string) => apiFetch<WatchProgress>(`/videos/${id}/progress`, { signal: AbortSignal.timeout(5000) }),
   getPublicVideos: (page = 1, limit = 10, category = '', q = '') => {
     const query = new URLSearchParams({
       page: page.toString(),

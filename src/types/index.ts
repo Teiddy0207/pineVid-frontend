@@ -12,6 +12,9 @@ export type ViewMode =
   | 'videos'
 
 export interface VideoItem {
+  duration_seconds?: number
+  position_seconds?: number
+  completed?: boolean
   id: string
   title: string
   creator: string

@@ -19,9 +19,12 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from 'lucide-react'
+import { usePlaybackProgress } from '@/src/features/video/hooks/use-playback-progress'
 import { config } from '@/src/lib/config'
 
 interface PlayerProps {
+  progressVideoId?: string
+  initialPosition?: number
   item?: any
   hlsUrl?: string
   poster?: string
@@ -68,6 +71,8 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 export function Player({
+  progressVideoId,
+  initialPosition = 0,
   item,
   hlsUrl,
   poster,
@@ -82,6 +87,7 @@ export function Player({
   onEnded,
 }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const resumeApplied = useRef(false)
   const playerRef = useRef<HTMLDivElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
   const ambientRef = useRef<HTMLCanvasElement>(null)
@@ -116,9 +122,20 @@ export function Player({
   const [hoverPreview, setHoverPreview] = useState<{ x: number; time: number } | null>(null)
   const [seekFlash, setSeekFlash] = useState<{ side: 'left' | 'right'; seconds: number; key: number } | null>(null)
 
+  usePlaybackProgress(videoRef, progressVideoId, initialPosition, !!activeSrc && !isPlayingDemo && !streamError)
+
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = playbackRate
   }, [playbackRate, activeSrc])
+
+  const restorePosition = (video: HTMLVideoElement) => {
+    setDuration(video.duration)
+    // HLS can initially report an unknown duration; retry on durationchange.
+    if (!resumeApplied.current && Number.isFinite(video.duration) && video.duration > 0) {
+      resumeApplied.current = true
+      if (initialPosition > 0 && initialPosition < video.duration) video.currentTime = initialPosition
+    }
+  }
 
   const rawSrc = hlsUrl || item?.hls_url || item?.hlsUrl || item?.videoUrl
   const isLivestream = Boolean(isLive || item?.live || item?.is_live || (hlsUrl && hlsUrl.includes('/live/')))
@@ -808,8 +825,8 @@ export function Player({
                   setBehindLive(video.seekable.end(video.seekable.length - 1) - video.currentTime > LIVE_EDGE_SLACK_SEC)
                 }
               }}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-              onDurationChange={(e) => setDuration(e.currentTarget.duration)}
+              onLoadedMetadata={(e) => restorePosition(e.currentTarget)}
+              onDurationChange={(e) => restorePosition(e.currentTarget)}
               onProgress={(e) => {
                 const video = e.currentTarget
                 let end = 0
