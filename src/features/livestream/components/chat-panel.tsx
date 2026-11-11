@@ -15,6 +15,7 @@ interface ChatMessageItem {
 interface ChatPanelProps {
   streamId?: string
   viewersCount?: number
+  isLive?: boolean
   // Called whenever the room's chat channel broadcasts a heart event — from
   // ANY viewer, including this one's own click echoed back. Lets a parent
   // (the video player view) show a floating-heart animation for every heart
@@ -25,7 +26,10 @@ interface ChatPanelProps {
   onHeartTotal?: (totalHearts: number) => void
 }
 
-export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, onHeartTotal }: ChatPanelProps) {
+export function ChatPanel({ streamId = '1', viewersCount = 0, isLive = true, onHeartBroadcast, onHeartTotal }: ChatPanelProps) {
+  const sendingRef = useRef(false)
+  const [sending, setSending] = useState(false)
+  const [heartError, setHeartError] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<ChatMessageItem[]>([])
   const [heartCount, setHeartCount] = useState(0)
@@ -135,6 +139,8 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
   }, [streamId, onHeartBroadcast, onHeartTotal])
 
   const handleSendHeart = () => {
+    if (!isLive || !streamId) return
+    setHeartError(null)
     setHearting(true)
     setTimeout(() => setHearting(false), 500)
 
@@ -142,12 +148,12 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
     livestreamApi
       .heartStream(streamId)
       .then((res) => setHeartCount(res.total_hearts))
-      .catch((err) => console.error('[ChatPanel] Failed to send heart:', err))
+      .catch(() => setHeartError('Không gửi được lượt tim. Vui lòng thử lại.'))
   }
 
   const handleSubmitMessage = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!message.trim()) return
+    if (!isLive || !streamId || sendingRef.current || !message.trim()) return
 
     if (!getAuthToken()) {
       setSendError('Đăng nhập để tham gia trò chuyện.')
@@ -155,6 +161,8 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
     }
 
     const text = message.trim()
+    sendingRef.current = true
+    setSending(true)
     setMessage('')
     setSendError(null)
 
@@ -164,8 +172,11 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
     try {
       await livestreamApi.sendChatMessage(streamId, text)
     } catch (err: any) {
-      setMessage(text)
+      setMessage((draft) => draft || text)
       setSendError(err?.message?.includes('too many') ? 'Bạn gửi quá nhanh, hãy chờ một chút.' : 'Không gửi được tin nhắn, thử lại nhé.')
+    } finally {
+      sendingRef.current = false
+      setSending(false)
     }
   }
 
@@ -239,6 +250,8 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
 
       {/* Footer Form & Heart Button */}
       <div className="chat-footer p-3 border-t border-white/10 bg-zinc-900/40">
+        {!isLive && <p className="text-[11px] text-zinc-400 mb-2">Buổi phát đã dừng. Không thể gửi tin nhắn hoặc thả tim.</p>}
+        {heartError && <p role="alert" className="text-[11px] text-rose-400 mb-2">{heartError}</p>}
         {sendError && <p className="text-[11px] text-rose-400 mb-2">{sendError}</p>}
         <form className="chat-form flex items-center gap-2" onSubmit={handleSubmitMessage}>
           <input
@@ -247,9 +260,11 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Nhập tin nhắn trong chat trực tiếp..."
             maxLength={500}
+            disabled={!isLive}
           />
           <button
             aria-label="Gửi tin nhắn"
+            disabled={!isLive || sending || !message.trim()}
             type="submit"
             className="bg-coral text-white p-2 rounded-xl hover:brightness-110 transition-all shrink-0"
           >
@@ -262,6 +277,7 @@ export function ChatPanel({ streamId = '1', viewersCount = 0, onHeartBroadcast, 
               hearting ? 'scale-125' : ''
             }`}
             title="Gửi lượt tim"
+            disabled={!isLive}
           >
             <Heart size={15} fill="currentColor" />
           </button>

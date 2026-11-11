@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Users,
@@ -19,6 +19,7 @@ import {
   Library,
 } from 'lucide-react'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
+import { useToast } from '@/src/components/common/toast-provider'
 import { followApi } from '@/src/lib/api/follow'
 import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
@@ -36,6 +37,7 @@ type WallEntry =
 
 export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
   const router = useRouter()
+  const toast = useToast()
   const [channelData, setChannelData] = useState<any>(null)
   const [videos, setVideos] = useState<BackendVideoResponse[]>([])
   const [posts, setPosts] = useState<PostItem[]>([])
@@ -45,62 +47,58 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
   const [subscriberCount, setSubscriberCount] = useState<number>(0)
   const [followBusy, setFollowBusy] = useState<boolean>(false)
   const [copied, setCopied] = useState<boolean>(false)
+  const loadGeneration = useRef(0)
+  const [channelError, setChannelError] = useState(false)
+  const [postsError, setPostsError] = useState(false)
+  const [videosError, setVideosError] = useState(false)
   const [loading, setLoading] = useState<boolean>(true)
   const [mainTab, setMainTab] = useState<'wall' | 'videos'>('wall')
   const [viewMode, setViewMode] = useState<'grid' | 'grouped'>('grid')
 
-  useEffect(() => {
+  const loadChannel = useCallback(async () => {
+    const generation = ++loadGeneration.current
     setLoading(true)
-
-    // 1. Fetch channel profile info (real follow state + subscriber count)
-    videoApi
-      .getChannelDetails(channelId)
-      .then((res) => {
-        if (res) {
-          setChannelData(res)
-          setIsSubscribed(!!res.is_following)
-          setSubscriberCount(res.subscribers_count || 0)
-        }
-      })
-      .catch((err) => {
-        console.error('[ChannelDetailView] Failed to load channel info:', err)
-      })
-
-    // 2. Fetch creator videos
-    videoApi
-      .getVideosByCreator(channelId, 1, 50)
-      .then((res) => {
-        if (res && res.data) {
-          setVideos(res.data)
-        }
-        setLoading(false)
-      })
-      .catch((err) => {
-        console.error('[ChannelDetailView] Failed to load creator videos:', err)
-        setLoading(false)
-      })
-
-    // 3. Fetch this channel's wall posts
-    postApi
-      .listUserPosts(channelId, 1, 50)
-      .then((res) => {
-        if (res && res.data) {
-          setPosts(res.data)
-        }
-      })
-      .catch((err) => {
-        console.error('[ChannelDetailView] Failed to load posts:', err)
-      })
-
-    // 4. Who is viewing (ownership is decided below, once channelData is in)
-    if (getAuthToken()) {
-      authApi
-        .getProfile()
-        .then((profile) => setViewerId(profile.id))
-        .catch(() => setViewerId(null))
-    } else {
-      setViewerId(null)
+    setChannelError(false)
+    setPostsError(false)
+    setVideosError(false)
+    setChannelData(null)
+    setPosts([])
+    setVideos([])
+    try {
+      const channel = await videoApi.getChannelDetails(channelId)
+      if (generation !== loadGeneration.current) return
+      if (!channel?.id) throw new Error('Channel not found')
+      setChannelData(channel)
+      setIsSubscribed(!!channel.is_following)
+      setSubscriberCount(channel.subscribers_count || 0)
+      const [videoResult, postResult] = await Promise.allSettled([
+        videoApi.getVideosByCreator(channel.id, 1, 50),
+        postApi.listUserPosts(channel.id, 1, 50),
+      ])
+      if (generation !== loadGeneration.current) return
+      if (videoResult.status === 'fulfilled') setVideos(videoResult.value.data || [])
+      else setVideosError(true)
+      if (postResult.status === 'fulfilled') setPosts(postResult.value.data || [])
+      else setPostsError(true)
+    } catch (err) {
+      if (generation === loadGeneration.current) setChannelError(true)
+    } finally {
+      if (generation === loadGeneration.current) setLoading(false)
     }
+  }, [channelId])
+
+  useEffect(() => {
+    void loadChannel()
+    return () => { loadGeneration.current++ }
+  }, [loadChannel])
+
+  useEffect(() => {
+    let cancelled = false
+    setViewerId(null)
+    if (getAuthToken()) {
+      authApi.getProfile().then((profile) => { if (!cancelled) setViewerId(profile.id) }).catch(() => {})
+    }
+    return () => { cancelled = true }
   }, [channelId])
 
   // The URL may carry the channel's id or its username, so compare against
@@ -132,11 +130,12 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
     }
     setFollowBusy(true)
     try {
-      const res = await followApi.toggleFollow(channelId)
+      const res = await followApi.toggleFollow(channelData?.id || channelId)
       setIsSubscribed(res.following)
       setSubscriberCount(res.followers_count)
     } catch (err) {
       console.error('[ChannelDetailView] Failed to toggle follow:', err)
+      toast.error('Không thể theo dõi kênh này. Vui lòng thử lại.')
     } finally {
       setFollowBusy(false)
     }
@@ -179,6 +178,13 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
 
   const displayName = channelData?.username || channelId.replace(/%20/g, ' ')
   const handleName = `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, '')}`
+
+  if (channelError) {
+    return <div role="alert" className="content-view p-8 text-zinc-300">
+      <p>Không thể tải thông tin kênh. Vui lòng thử lại.</p>
+      <button className="glass-button mt-3" onClick={() => void loadChannel()}>Thử lại</button>
+    </div>
+  }
 
   return (
     <div className="content-view channel-detail-view space-y-6 pb-12">
@@ -318,6 +324,13 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
 
       {mainTab === 'wall' ? (
         <div className="space-y-4 max-w-3xl">
+          {(postsError || videosError) && (
+            <div role="alert" className="p-4 rounded-xl bg-zinc-900 text-sm text-zinc-300">
+              {postsError && <p>Không thể tải bài đăng. Vui lòng thử lại.</p>}
+              {videosError && <p>Không thể tải video của kênh. Vui lòng thử lại.</p>}
+              <button className="mt-2 text-coral" onClick={() => void loadChannel()}>Thử lại</button>
+            </div>
+          )}
           {isOwnWall && (
             <PostComposer
               authorName={channelData?.username || displayName}
@@ -346,7 +359,7 @@ export function ChannelDetailView({ channelId }: ChannelDetailViewProps) {
                 )
               )}
             </div>
-          ) : (
+          ) : postsError || videosError ? null : (
             <div className="p-12 rounded-3xl bg-zinc-900/50 border border-white/10 text-center flex flex-col items-center justify-center my-6 space-y-3">
               <div className="w-14 h-14 rounded-2xl bg-coral/10 border border-coral/20 flex items-center justify-center text-coral mb-1">
                 <Rows3 size={28} />

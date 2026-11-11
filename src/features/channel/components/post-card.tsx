@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ThumbsUp, Trash2 } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
@@ -28,18 +28,27 @@ export function PostCard({ post, isOwner, onDeleted }: PostCardProps) {
   const router = useRouter()
   const toast = useToast()
   const [likeState, setLikeState] = useState<LikeState>({ liked: post.is_liked, count: post.like_count })
+  const likingRef = useRef(false)
+  const [liking, setLiking] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
+  useEffect(() => { setImageFailed(false) }, [post.image_url])
+  useEffect(() => {
+    if (!likingRef.current) setLikeState({ liked: post.is_liked, count: post.like_count })
+  }, [post.id, post.is_liked, post.like_count])
   const [deleting, setDeleting] = useState(false)
 
   const requireAuth = () => {
     if (getAuthToken()) return true
-    router.push('/login')
+    router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)
     return false
   }
 
   const handleToggleLike = async () => {
-    if (!requireAuth()) return
+    if (likingRef.current || !requireAuth()) return
+    likingRef.current = true
+    setLiking(true)
     const previous = likeState
-    const optimistic = { liked: !previous.liked, count: previous.count + (previous.liked ? -1 : 1) }
+    const optimistic = { liked: !previous.liked, count: Math.max(0, previous.count + (previous.liked ? -1 : 1)) }
     setLikeState(optimistic)
     try {
       const res = await postApi.togglePostLike(post.id)
@@ -48,6 +57,9 @@ export function PostCard({ post, isOwner, onDeleted }: PostCardProps) {
       console.error('[PostCard] Toggle post like error:', err)
       toast.error('Không thể thích bài viết này. Vui lòng thử lại.')
       setLikeState(previous)
+    } finally {
+      likingRef.current = false
+      setLiking(false)
     }
   }
 
@@ -90,18 +102,26 @@ export function PostCard({ post, isOwner, onDeleted }: PostCardProps) {
 
         <p className="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">{post.content}</p>
 
-        {post.image_url && (
+        {post.image_url && (imageFailed ? (
+          <div role="alert" className="mt-3 text-xs text-zinc-400">
+            <p>Không tải được ảnh bài viết.</p>
+            <button type="button" className="mt-1 text-coral" onClick={() => setImageFailed(false)}>Thử lại ảnh</button>
+          </div>
+        ) : (
           <img
             src={post.image_url}
             alt="Ảnh bài viết"
+            onError={() => setImageFailed(true)}
             className="mt-3 max-h-96 w-full object-cover rounded-xl border border-white/10"
           />
-        )}
+        ))}
 
         <div className="flex items-center gap-3 mt-3">
           <button
             type="button"
             onClick={handleToggleLike}
+            disabled={liking}
+            aria-label={likeState.liked ? 'Bỏ thích bài viết' : 'Thích bài viết'}
             className={`text-[11px] font-semibold transition-colors flex items-center gap-1 ${
               likeState.liked ? 'text-coral' : 'text-zinc-400 hover:text-coral'
             }`}

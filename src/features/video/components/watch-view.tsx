@@ -189,6 +189,10 @@ export function WatchView({ id }: WatchViewProps) {
 
   const handleFollowToggle = () => {
     if (!creatorId || followBusy) return
+    if (!getAuthToken()) {
+      router.push(`/login?next=/watch/${id}`)
+      return
+    }
     setFollowBusy(true)
     followApi
       .toggleFollow(creatorId)

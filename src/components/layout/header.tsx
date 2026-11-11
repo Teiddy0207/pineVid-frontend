@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { Play, Menu, Search, Bell, Video, Upload, Radio } from 'lucide-react'
 import { Avatar } from '@/src/components/common/avatar'
+import { useToast } from '@/src/components/common/toast-provider'
 import { Role } from '@/src/types'
 import { authApi, UserProfile } from '@/src/lib/api/auth'
 import { videoApi } from '@/src/lib/api/video'
@@ -25,6 +26,11 @@ interface HeaderProps {
 
 export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const router = useRouter()
+  const toast = useToast()
+  const pendingReads = useRef(new Set<string>())
+  const [markingAll, setMarkingAll] = useState(false)
+  const [notificationsError, setNotificationsError] = useState(false)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
   const pathname = usePathname()
   const isStudio = role === 'streamer'
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -37,6 +43,8 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
   const loadNotifications = () => {
     const token = getAuthToken()
     if (token) {
+      setNotificationsError(false)
+      setNotificationsLoading(true)
       fetchNotifications()
         .then((res) => {
           if (res && res.data) {
@@ -44,7 +52,8 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
             setUnreadCount(res.unread_count || 0)
           }
         })
-        .catch(() => {})
+        .catch(() => setNotificationsError(true))
+        .finally(() => setNotificationsLoading(false))
     }
   }
 
@@ -90,12 +99,23 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
 
   const handleNotificationClick = async (n: NotificationItem) => {
     const token = getAuthToken()
+    if (!token) {
+      router.push('/login?next=/notifications')
+      return
+    }
+    if (pendingReads.current.has(n.id)) return
     if (token && !n.is_read) {
-      await markNotificationAsRead(n.id)
-      setNotifications((prev) =>
-        prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
-      )
-      setUnreadCount((prev) => Math.max(0, prev - 1))
+      pendingReads.current.add(n.id)
+      try {
+        await markNotificationAsRead(n.id)
+        setNotifications((prev) => prev.map((item) => item.id === n.id ? { ...item, is_read: true } : item))
+        setUnreadCount((prev) => Math.max(0, prev - 1))
+      } catch (err) {
+        toast.error('Không thể đánh dấu thông báo đã đọc. Vui lòng thử lại.')
+        return
+      } finally {
+        pendingReads.current.delete(n.id)
+      }
     }
     setShowNotifDropdown(false)
     if (n.target_url) {
@@ -105,13 +125,21 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
 
   const handleMarkAllRead = async () => {
     const token = getAuthToken()
-    if (!token) return
+    if (!token) {
+      router.push('/login?next=/notifications')
+      return
+    }
+    if (markingAll) return
+    setMarkingAll(true)
     try {
       await markAllNotificationsAsRead()
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
       setUnreadCount(0)
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err)
+      toast.error('Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.')
+    } finally {
+      setMarkingAll(false)
     }
   }
 
@@ -325,7 +353,12 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
             aria-expanded={showNotifDropdown}
             onClick={() => {
               setShowNotifDropdown(!showNotifDropdown)
-              if (!showNotifDropdown && profile) {
+              if (!showNotifDropdown) {
+                if (!getAuthToken()) {
+                  setShowNotifDropdown(false)
+                  router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)
+                  return
+                }
                 loadNotifications()
               }
             }}
@@ -353,6 +386,7 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
                   {unreadCount > 0 && (
                     <button
                       onClick={handleMarkAllRead}
+                      disabled={markingAll}
                       className="text-[11.5px] text-zinc-400 hover:text-white transition-colors"
                     >
                       Đánh dấu tất cả
@@ -369,7 +403,14 @@ export function Header({ role, setRole, onOpenMobileNav }: HeaderProps) {
 
               {/* Notification Items List */}
               <div className="overflow-y-auto space-y-1.5 max-h-[340px] pr-1 scrollbar-thin scrollbar-thumb-zinc-800">
-                {notifications.length > 0 ? (
+                {notificationsLoading ? (
+                  <p className="p-4 text-sm text-zinc-400">Đang tải thông báo...</p>
+                ) : notificationsError ? (
+                  <div role="alert" className="p-4 text-sm text-zinc-300">
+                    <p>Không thể tải thông báo. Vui lòng thử lại.</p>
+                    <button onClick={loadNotifications} className="mt-2 text-coral">Thử lại</button>
+                  </div>
+                ) : notifications.length > 0 ? (
                   notifications.map((n) => (
                     <button
                       key={n.id}

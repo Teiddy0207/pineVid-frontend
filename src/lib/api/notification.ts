@@ -31,12 +31,10 @@ export async function fetchNotifications(page = 1, limit = 10): Promise<Notifica
 
 export async function markNotificationAsRead(id: string): Promise<boolean> {
   return apiFetch(`/notifications/${id}/read`, { method: 'POST' })
-    .then(() => true)
-    .catch(() => false);
+    .then(() => true);
 }
 
 export async function markAllNotificationsAsRead(): Promise<boolean> {
   return apiFetch('/notifications/read-all', { method: 'POST' })
-    .then(() => true)
-    .catch(() => false);
+    .then(() => true);
 }

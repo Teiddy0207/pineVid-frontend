@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Plus,
@@ -29,7 +29,7 @@ import {
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
 import { videoApi, BackendVideoResponse } from '@/src/lib/api/video'
-import { openEventStream } from '@/src/lib/api/client'
+import { getAuthToken, openEventStream } from '@/src/lib/api/client'
 import { useToast } from '@/src/components/common/toast-provider'
 
 const FALLBACK_THUMB = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'
@@ -56,6 +56,9 @@ export function VideosView() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   // Edit modal states
+  const fetchGeneration = useRef(0)
+  const actionLocks = useRef(new Set<string>())
+  const [publishingReplay, setPublishingReplay] = useState(false)
   const [editingVideo, setEditingVideo] = useState<any | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDesc, setEditDesc] = useState('')
@@ -115,19 +118,24 @@ export function VideosView() {
   })
 
   const fetchVideos = useCallback((currentPage: number, currentLimit: number, qTerm: string) => {
+    const generation = ++fetchGeneration.current
+    if (!getAuthToken()) { router.push('/login?next=/videos'); return }
     setLoading(true)
     videoApi
       .getStudioVideos(currentPage, currentLimit, qTerm)
       .then((res) => {
+        if (generation !== fetchGeneration.current) return
         setLoadError(false)
         if (res && res.data) {
           const mapped = res.data.map((v: BackendVideoResponse) => ({
             id: v.id,
             title: v.title,
-            description: v.description || 'Chưa có mô tả.',
+            description: v.description || '',
             category: v.category || 'Film',
             visibility: v.visibility || 'public',
             image: v.thumbnail_url || FALLBACK_THUMB,
+            thumbnail_url: v.thumbnail_url || '',
+            replay_session_id: v.replay_session_id,
             duration: v.duration && v.duration !== '00:00' ? v.duration : '',
             // "8 tháng 10, 2026" regardless of the browser's own locale.
             time: v.created_at ? new Date(v.created_at).toLocaleDateString('vi-VN', {
@@ -139,7 +147,7 @@ export function VideosView() {
             rawStatus: v.status ? v.status.toLowerCase() : 'complete',
             hls_url: v.hls_url,
             views: v.views || 0,
-            isReplay: v.title.startsWith('[Replay]') || v.visibility === 'private',
+            isReplay: Boolean(v.replay_session_id),
           }))
           setStudioVideos(mapped)
           if (res.pagination) {
@@ -153,12 +161,13 @@ export function VideosView() {
         // Never fall back to the public feed here — that would render other
         // creators' videos as if they belonged to this account. Surface a
         // real error state instead.
+        if (generation !== fetchGeneration.current) return
         console.error('Failed to fetch studio videos:', err)
         setStudioVideos([])
         setLoadError(true)
       })
-      .finally(() => setLoading(false))
-  }, [])
+      .finally(() => { if (generation === fetchGeneration.current) setLoading(false) })
+  }, [router])
 
   // Single effect to handle page, limit & search query changes
   useEffect(() => {
@@ -195,56 +204,73 @@ export function VideosView() {
     )
   }, [page, limit, debouncedQuery, fetchVideos])
 
-  const handleCopyLink = (video: any) => {
+  const handleCopyLink = async (video: any) => {
     const watchUrl = `${window.location.origin}/watch/${video.id}`
-    navigator.clipboard.writeText(watchUrl)
+    try { await navigator.clipboard.writeText(watchUrl) }
+    catch { toast.error('Không thể sao chép liên kết.'); return }
     setCopiedId(video.id)
     setTimeout(() => setCopiedId(null), 2000)
   }
 
   const handleOpenEdit = (v: any) => {
+    setPublishingReplay(false)
     setEditingVideo(v)
     setEditTitle(v.title || '')
     setEditDesc(v.description || '')
     setEditCategory(v.category || 'Film')
     setEditVisibility(v.visibility || 'public')
-    setEditThumbnail(v.image || '')
+    setEditThumbnail(v.thumbnail_url || '')
     setEditVttEn('')
     setEditVttVi('')
   }
 
   const handlePublishReplay = (v: any) => {
+    if (!v.isReplay || v.rawStatus !== 'complete' || !v.hls_url) {
+      toast.error('Bản phát lại chưa sẵn sàng để xuất bản.')
+      return
+    }
+    setEditVttEn('')
+    setEditVttVi('')
+    setPublishingReplay(true)
     setEditingVideo(v)
     setEditTitle(v.title.replace(/^\[Replay\]\s*/, '') || '')
     setEditDesc(v.description || '')
     setEditCategory(v.category || 'General')
     setEditVisibility('public')
-    setEditThumbnail(v.image || '')
+    setEditThumbnail(v.thumbnail_url || '')
   }
 
   const handleSaveEdit = async () => {
-    if (!editingVideo) return
+    if (!editingVideo || saving || actionLocks.current.has('save')) return
+    if (editTitle.trim().length < 3 || editTitle.trim().length > 255 || editDesc.length > 1000) {
+      alert('Tiêu đề cần 3–255 ký tự; mô tả tối đa 1.000 ký tự.')
+      return
+    }
+    actionLocks.current.add('save')
     setSaving(true)
     try {
       await videoApi.updateVideo(editingVideo.id, {
-        title: editTitle,
+        title: editTitle.trim(),
         description: editDesc,
         category: editCategory,
-        visibility: editVisibility,
+        visibility: publishingReplay && editVisibility === 'public' ? editingVideo.visibility : editVisibility,
         thumbnail_url: editThumbnail,
       })
+      if (publishingReplay && editVisibility === 'public') await videoApi.publishVideo(editingVideo.id)
       setEditingVideo(null)
       fetchVideos(page, limit, debouncedQuery)
     } catch (err) {
       console.error('Failed to update video:', err)
       alert('Cập nhật thông tin video thất bại.')
     } finally {
+      actionLocks.current.delete('save')
       setSaving(false)
     }
   }
 
   const handleSaveSubtitles = async () => {
-    if (!editingVideo || !editVttEn.trim()) return
+    if (!editingVideo || !editVttEn.trim() || actionLocks.current.has('subtitles')) return
+    actionLocks.current.add('subtitles')
     setSavingSubtitles(true)
     try {
       await videoApi.uploadSubtitles(editingVideo.id, editVttEn, editVttVi)
@@ -253,12 +279,15 @@ export function VideosView() {
       console.error('Failed to upload subtitles:', err)
       alert('Lưu phụ đề thất bại — vui lòng kiểm tra định dạng WebVTT và thử lại.')
     } finally {
+      actionLocks.current.delete('subtitles')
       setSavingSubtitles(false)
     }
   }
 
   const handleDeleteVideo = async (id: string) => {
+    if (actionLocks.current.has('delete')) return
     if (!confirm('Bạn có chắc chắn muốn xóa video này không?')) return
+    actionLocks.current.add('delete')
     setDeletingId(id)
     try {
       await videoApi.deleteVideo(id)
@@ -267,11 +296,14 @@ export function VideosView() {
       console.error('Failed to delete video:', err)
       alert('Xóa video thất bại.')
     } finally {
+      actionLocks.current.delete('delete')
       setDeletingId(null)
     }
   }
 
   const handleRetryVideo = async (id: string) => {
+    if (actionLocks.current.has('retry')) return
+    actionLocks.current.add('retry')
     setRetryingId(id)
     try {
       await videoApi.retryTranscode(id)
@@ -281,6 +313,7 @@ export function VideosView() {
       console.error('Failed to retry transcode:', err)
       toast.error('Không thể thử lại. Vui lòng thử lại sau.')
     } finally {
+      actionLocks.current.delete('retry')
       setRetryingId(null)
     }
   }
@@ -288,13 +321,13 @@ export function VideosView() {
   // studioVideos is already the server-side search result for debouncedQuery —
   // this only splits that page by content-type tab.
   const filteredVideos = studioVideos.filter((v) => {
-    if (activeTab === 'published') return (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay
+    if (activeTab === 'published') return v.rawStatus === 'complete' && v.visibility === 'public'
     if (activeTab === 'processing') return v.rawStatus === 'processing' || v.status === 'Processing'
     if (activeTab === 'replays') return v.isReplay
     return true
   })
 
-  const publishedCount = studioVideos.filter((v) => (v.rawStatus === 'complete' || v.status === 'Complete') && !v.isReplay).length
+  const publishedCount = studioVideos.filter((v) => v.rawStatus === 'complete' && v.visibility === 'public').length
   const processingCount = studioVideos.filter((v) => v.rawStatus === 'processing' || v.status === 'Processing').length
   const replaysCount = studioVideos.filter((v) => v.isReplay).length
   const totalViews = studioVideos.reduce((acc, v) => acc + (parseInt(v.views) || 0), 0)
@@ -493,7 +526,7 @@ export function VideosView() {
 
                   <div className="status-col">
                     <StatusTag status={v.status || 'Complete'} />
-                    {v.isReplay && (
+                    {v.isReplay && v.rawStatus === 'complete' && v.hls_url && v.visibility !== 'public' && (
                       <span className="px-2 py-0.5 bg-white/10 text-zinc-300 border border-white/15 rounded-md text-[11.5px] font-bold">
                         Bản nháp phát lại
                       </span>
@@ -525,7 +558,7 @@ export function VideosView() {
                         Thử lại
                       </button>
                     )}
-                    {v.isReplay && (
+                    {v.isReplay && v.rawStatus === 'complete' && v.hls_url && v.visibility !== 'public' && (
                       <button
                         className="px-2.5 py-1 text-xs font-bold text-white bg-zinc-700 hover:brightness-110 rounded-xl flex items-center gap-1 shadow transition-all shrink-0"
                         onClick={() => handlePublishReplay(v)}
@@ -604,7 +637,7 @@ export function VideosView() {
                             <RotateCcw size={16} className="text-orange-400" /> Thử xử lý lại
                           </button>
                         )}
-                        {v.isReplay && (
+                        {v.isReplay && v.rawStatus === 'complete' && v.hls_url && v.visibility !== 'public' && (
                           <button
                             role="menuitem"
                             onClick={() => {

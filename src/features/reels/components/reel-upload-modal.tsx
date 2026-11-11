@@ -1,7 +1,9 @@
 'use client'
 
-import React, { useRef, useState } from 'react'
+import React, { useRef, useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { X, Film, UploadCloud, Loader2 } from 'lucide-react'
+import { getAuthToken } from '@/src/lib/api/client'
 import { videoApi } from '@/src/lib/api/video'
 import { uploadFileWithProgress } from '@/src/lib/api/upload'
 import { useToast } from '@/src/components/common/toast-provider'
@@ -15,7 +17,10 @@ interface ReelUploadModalProps {
 // three video-upload primitives (createUploadUrl → uploadFileWithProgress →
 // confirmUpload) with is_reel: true.
 export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
+  const router = useRouter()
   const toast = useToast()
+  const submittingRef = useRef(false)
+  const uploadSession = useRef<{ file: File; videoId: string; url: string; uploaded: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -23,7 +28,10 @@ export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
   const [progress, setProgress] = useState(0)
   const [submitting, setSubmitting] = useState(false)
 
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+
   const handlePickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (submittingRef.current) return
     const f = e.target.files?.[0]
     if (!f) return
     setFile(f)
@@ -31,23 +39,38 @@ export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
   }
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return
+    if (!getAuthToken()) { router.push('/login?next=/reels'); return }
+    if (caption.trim() && caption.trim().length < 3) { toast.error('Caption cần ít nhất 3 ký tự hoặc để trống.'); return }
     if (!file || submitting) return
+    if (!file || !/\.(mp4|mov|mkv)$/i.test(file.name)) { toast.error('Chỉ hỗ trợ tệp MP4, MOV hoặc MKV.'); return }
+    submittingRef.current = true
     setSubmitting(true)
     try {
+      let session = uploadSession.current
+      if (!session || session.file !== file) {
       const uploadRes = await videoApi.createUploadUrl({
         title: caption.trim() || `Reel ${Date.now()}`,
         category: 'Reels',
         file_name: file.name,
         is_reel: true,
       })
-      await uploadFileWithProgress(uploadRes.upload_url, file, setProgress)
-      await videoApi.confirmUpload(uploadRes.video_id)
+      session = { file, videoId: uploadRes.video_id, url: uploadRes.upload_url, uploaded: false }
+      uploadSession.current = session
+      }
+      if (!session.uploaded) {
+        await uploadFileWithProgress(session.url, file, setProgress)
+        session.uploaded = true
+      }
+
+      await videoApi.confirmUpload(session.videoId)
       toast.success('Đã đăng Reel! Video sẽ xuất hiện sau khi xử lý xong.')
       onClose()
     } catch (err) {
       console.error('[ReelUploadModal] Upload error:', err)
       toast.error('Không thể đăng Reel. Vui lòng thử lại.')
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -59,7 +82,7 @@ export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <Film size={18} className="text-coral" /> Đăng Reel mới
           </h2>
-          <button onClick={onClose} className="text-zinc-400 hover:text-white" aria-label="Đóng">
+          <button onClick={onClose} disabled={submitting} className="text-zinc-400 hover:text-white" aria-label="Đóng">
             <X size={18} />
           </button>
         </div>
@@ -75,14 +98,14 @@ export function ReelUploadModal({ onClose }: ReelUploadModalProps) {
         {previewUrl ? (
           <div
             className="relative w-full aspect-[9/16] max-h-72 mx-auto rounded-xl overflow-hidden bg-black mb-3 cursor-pointer"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => { if (!submittingRef.current) fileInputRef.current?.click() }}
           >
             <video src={previewUrl} className="w-full h-full object-cover" muted playsInline />
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => { if (!submittingRef.current) fileInputRef.current?.click() }}
             className="w-full aspect-[9/16] max-h-72 mx-auto rounded-xl border-2 border-dashed border-zinc-700 hover:border-coral/50 flex flex-col items-center justify-center gap-2 text-zinc-400 mb-3 transition-colors"
           >
             <UploadCloud size={28} />

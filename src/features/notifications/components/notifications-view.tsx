@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, CheckCheck, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { SectionTitle } from '@/src/components/common/section-title'
@@ -24,6 +24,8 @@ export function NotificationsView() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [unreadCount, setUnreadCount] = useState(0)
+  const pendingReads = useRef(new Set<string>())
+  const [loadError, setLoadError] = useState(false)
   const [markingAll, setMarkingAll] = useState(false)
 
   const load = useCallback((p: number) => {
@@ -33,6 +35,7 @@ export function NotificationsView() {
       return
     }
     setLoading(true)
+    setLoadError(false)
     fetchNotifications(p, PAGE_SIZE)
       .then((res) => {
         setNotifications(res.data || [])
@@ -40,6 +43,7 @@ export function NotificationsView() {
         setUnreadCount(res.unread_count || 0)
       })
       .catch((err) => {
+        setLoadError(true)
         console.error('Failed to fetch notifications:', err)
         toast.error('Không thể tải thông báo. Vui lòng thử lại.')
       })
@@ -53,7 +57,10 @@ export function NotificationsView() {
 
   const handleMarkAllRead = async () => {
     const token = getAuthToken()
-    if (!token) return
+    if (!token) {
+      router.push('/login?next=/notifications')
+      return
+    }
     setMarkingAll(true)
     try {
       await markAllNotificationsAsRead()
@@ -70,13 +77,23 @@ export function NotificationsView() {
 
   const handleNotificationClick = async (n: NotificationItem) => {
     const token = getAuthToken()
+    if (!token) {
+      router.push('/login?next=/notifications')
+      return
+    }
+    if (pendingReads.current.has(n.id)) return
     if (token && !n.is_read) {
+      pendingReads.current.add(n.id)
       try {
         await markNotificationAsRead(n.id)
         setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item)))
         setUnreadCount((prev) => Math.max(0, prev - 1))
       } catch (err) {
         console.error('Failed to mark notification as read:', err)
+        toast.error('Không thể đánh dấu thông báo đã đọc. Vui lòng thử lại.')
+        return
+      } finally {
+        pendingReads.current.delete(n.id)
       }
     }
     if (n.target_url) router.push(n.target_url)
@@ -103,6 +120,11 @@ export function NotificationsView() {
         <div className="p-12 text-center text-zinc-400 flex flex-col items-center gap-2">
           <Loader2 size={28} className="animate-spin" />
           Đang tải thông báo...
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="p-8 text-center text-zinc-300">
+          <p>Không thể tải thông báo. Vui lòng thử lại.</p>
+          <button className="glass-button mt-3" onClick={() => load(page)}>Thử lại</button>
         </div>
       ) : notifications.length > 0 ? (
         <div className="space-y-2">

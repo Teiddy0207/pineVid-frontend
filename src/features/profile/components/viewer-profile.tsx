@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { getAuthToken } from '@/src/lib/api/client'
 import {
   Edit3,
   Film,
@@ -69,6 +70,9 @@ export function ViewerProfile() {
   const [historyVideos, setHistoryVideos] = useState<VideoItem[]>([])
   const [savedVideos, setSavedVideos] = useState<VideoItem[]>([])
   const [followingChannels, setFollowingChannels] = useState<ChannelSummary[]>([])
+  type LibraryTab = 'history' | 'saved' | 'following'
+  const [libraryLoading, setLibraryLoading] = useState<Record<LibraryTab, boolean>>({ history: true, saved: true, following: true })
+  const [libraryErrors, setLibraryErrors] = useState<Record<LibraryTab, boolean>>({ history: false, saved: false, following: false })
   const [activeTab, setActiveTab] = useState<'history' | 'following' | 'saved' | 'preferences'>('history')
   const [preferredCategories, setPreferredCategories] = useState<string[]>([])
   const [prefsLoaded, setPrefsLoaded] = useState(false)
@@ -87,33 +91,37 @@ export function ViewerProfile() {
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [cropping, setCropping] = useState(false)
 
+  const loadLibrary = useCallback((tab: LibraryTab) => {
+    if (!getAuthToken()) {
+      router.push('/login?next=/profile')
+      return
+    }
+    setLibraryLoading((prev) => ({ ...prev, [tab]: true }))
+    setLibraryErrors((prev) => ({ ...prev, [tab]: false }))
+    const request = tab === 'history'
+      ? videoApi.getWatchHistory(1, 12).then((res) => setHistoryVideos(res.data.map(toVideoItem)))
+      : tab === 'saved'
+      ? videoApi.getSavedVideos(1, 12).then((res) => setSavedVideos(res.data.map(toVideoItem)))
+      : followApi.listFollowing(1, 50).then((res) => setFollowingChannels(res.data))
+    request.catch((err) => {
+      console.error('Failed to load library:', err)
+      setLibraryErrors((prev) => ({ ...prev, [tab]: true }))
+    }).finally(() => setLibraryLoading((prev) => ({ ...prev, [tab]: false })))
+  }, [router])
+
   useEffect(() => {
-    authApi
-      .getProfile()
-      .then((data) => setProfile(data))
-      .catch((err) => console.error('Failed to load profile:', err))
+    if (!getAuthToken()) {
+      router.push('/login?next=/profile')
+      return
+    }
+    authApi.getProfile().then(setProfile).catch((err) => console.error('Failed to load profile:', err))
+    loadLibrary('history')
+    loadLibrary('saved')
+    loadLibrary('following')
+  }, [loadLibrary, router])
 
-    videoApi
-      .getWatchHistory(1, 12)
-      .then((res) => {
-        if (res.data) setHistoryVideos(res.data.map(toVideoItem))
-      })
-      .catch((err) => console.error('Failed to load watch history:', err))
-
-    videoApi
-      .getSavedVideos(1, 12)
-      .then((res) => {
-        if (res.data) setSavedVideos(res.data.map(toVideoItem))
-      })
-      .catch((err) => console.error('Failed to load saved videos:', err))
-
-    followApi
-      .listFollowing(1, 50)
-      .then((res) => {
-        if (res.data) setFollowingChannels(res.data)
-      })
-      .catch((err) => console.error('Failed to load followed channels:', err))
-  }, [])
+  const libraryTab: LibraryTab | null = activeTab === 'preferences' ? null : activeTab
+  const libraryErrorText = activeTab === 'history' ? 'Không thể tải lịch sử xem. Vui lòng thử lại.' : activeTab === 'saved' ? 'Không thể tải video đã lưu. Vui lòng thử lại.' : 'Không thể tải kênh đang theo dõi. Vui lòng thử lại.'
 
   const username = profile?.username || 'Streamer Pro'
   const email = profile?.email || 'streamer@pipevid.com'
@@ -459,6 +467,13 @@ export function ViewerProfile() {
             </button>
           </div>
         )
+      ) : libraryTab && libraryLoading[libraryTab] ? (
+        <div className="p-8 text-center text-zinc-400">Đang tải danh sách...</div>
+      ) : libraryTab && libraryErrors[libraryTab] ? (
+        <div role="alert" className="p-8 text-center text-zinc-300">
+          <p>{libraryErrorText}</p>
+          <button className="glass-button mt-3" onClick={() => loadLibrary(libraryTab)}>Thử lại</button>
+        </div>
       ) : activeTab === 'following' ? (
         followingChannels.length > 0 ? (
           <div className="video-grid">

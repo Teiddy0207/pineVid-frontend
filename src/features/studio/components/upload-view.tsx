@@ -22,6 +22,7 @@ import {
   X
 } from 'lucide-react'
 import { StatusTag } from '@/src/components/common/status-tag'
+import { getAuthToken } from '@/src/lib/api/client'
 import { videoApi } from '@/src/lib/api/video'
 import { uploadImageToMinIO, uploadFileWithProgress } from '@/src/lib/api/upload'
 import { getCroppedImg, Area } from '@/src/lib/utils/crop-image'
@@ -33,6 +34,8 @@ const THUMB_OUTPUT_WIDTH = 1280
 export function UploadView() {
   const router = useRouter()
   const toast = useToast()
+  const submittingRef = useRef(false)
+  const uploadSession = useRef<{ file: File; videoId: string; url: string; uploaded: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -90,6 +93,8 @@ export function UploadView() {
   }
 
   const processSelectedFile = (selected: File) => {
+    if (submittingRef.current) return
+    setDuration('')
     setFile(selected)
     setProgress(0)
     setUploaded(false)
@@ -150,6 +155,9 @@ export function UploadView() {
   }
 
   const handlePublish = async () => {
+    if (submittingRef.current) return
+    if (!getAuthToken()) { router.push('/login?next=/upload'); return }
+    if (title.trim().length < 3 || title.trim().length > 255 || description.length > 1000) { toast.error('Tiêu đề cần 3–255 ký tự; mô tả tối đa 1.000 ký tự.'); return }
     if (!file) {
       toast.error('Vui lòng chọn file video trước khi đăng.')
       return
@@ -159,10 +167,14 @@ export function UploadView() {
       return
     }
 
+    if (!file || !/\.(mp4|mov|mkv)$/i.test(file.name)) { toast.error('Chỉ hỗ trợ tệp MP4, MOV hoặc MKV.'); return }
+    submittingRef.current = true
     setLoading(true)
     setProgress(0)
     setUploaded(false)
     try {
+      let session = uploadSession.current
+      if (!session || session.file !== file) {
       const uploadRes = await videoApi.createUploadUrl({
         title,
         description,
@@ -177,10 +189,17 @@ export function UploadView() {
         throw new Error('Server did not return a valid upload target')
       }
 
-      await uploadFileWithProgress(uploadRes.upload_url, file, setProgress)
+      session = { file, videoId: uploadRes.video_id, url: uploadRes.upload_url, uploaded: false }
+      uploadSession.current = session
+      }
+      if (!session.uploaded) {
+        await uploadFileWithProgress(session.url, file, setProgress)
+        session.uploaded = true
+      }
+
       setUploaded(true)
 
-      await videoApi.confirmUpload(uploadRes.video_id)
+      await videoApi.confirmUpload(session.videoId)
 
       toast.success('Đã tải video lên thành công! Đang chuyển đến Video Library...')
       router.push('/videos')
@@ -190,6 +209,7 @@ export function UploadView() {
       // Deliberately stay on this page with the form intact so the user can
       // retry without re-filling everything or losing the selected file.
     } finally {
+      submittingRef.current = false
       setLoading(false)
     }
   }
@@ -443,10 +463,7 @@ export function UploadView() {
               </select>
             </label>
 
-            <label className="check-field">
-              <input type="checkbox" defaultChecked />
-              <span><Bell size={13} /> Thông báo cho tất cả người theo dõi</span>
-            </label>
+
           </div>
 
           <button

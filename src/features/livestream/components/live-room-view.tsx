@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { livestreamApi } from '@/src/lib/api/livestream'
 import { videoApi } from '@/src/lib/api/video'
+import { useToast } from '@/src/components/common/toast-provider'
 import { followApi } from '@/src/lib/api/follow'
 import { authApi } from '@/src/lib/api/auth'
 import { getAuthToken } from '@/src/lib/api/client'
@@ -57,6 +58,7 @@ function useUptime(startedAt?: string) {
 
 export function LiveRoomView({ id }: LiveRoomViewProps) {
   const router = useRouter()
+  const toast = useToast()
   const [streamData, setStreamData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
@@ -97,6 +99,22 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
         }
       })
       .catch((err) => console.error('Failed to load active streams list:', err))
+  }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    let disposed = false
+    let pending = false
+    const timer = setInterval(async () => {
+      if (pending) return
+      pending = true
+      try {
+        const room = await livestreamApi.getStreamByID(id)
+        if (!disposed && room) setStreamData(room)
+      } catch { /* Keep the last known state; never infer offline from a network error. */ }
+      finally { pending = false }
+    }, 20000)
+    return () => { disposed = true; clearInterval(timer) }
   }, [id])
 
   // Seed the real "following" state for this streamer's channel — only
@@ -150,7 +168,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
   }, [spawnFloatingHeart])
 
   const handleHeart = () => {
-    if (!streamItem?.id) return
+    if (!streamItem?.id || !streamItem.is_live) return
     setHearting(true)
     setTimeout(() => setHearting(false), 500)
 
@@ -164,7 +182,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
         setHearted(true)
         spawnFloatingHeart()
       })
-      .catch((err) => console.error('[LiveRoomView] Failed to send heart:', err))
+      .catch(() => toast.error('Không gửi được lượt tim. Vui lòng thử lại.'))
   }
 
   const handleFollowToggle = () => {
@@ -186,15 +204,20 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
       .catch((err) => {
         console.error('[LiveRoomView] Failed to toggle follow:', err)
         setSubscribed(previous)
+        toast.error('Không thể theo dõi kênh này. Vui lòng thử lại.')
       })
       .finally(() => setFollowBusy(false))
   }
 
-  const handleShare = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href)
+  const handleShare = async () => {
+    setCopied(false)
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(window.location.href)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast.error('Không thể sao chép liên kết. Bạn có thể sao chép trên thanh địa chỉ.')
     }
   }
 
@@ -238,7 +261,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
 
         <div className="flex items-center gap-2">
           <span className="live-status-pill bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs px-3 py-1 rounded-full font-bold flex items-center gap-1.5 animate-pulse">
-            <Radio size={13} className="text-rose-500" /> ĐANG PHÁT TRỰC TIẾP
+            <Radio size={13} className="text-rose-500" /> {streamItem.is_live ? 'ĐANG PHÁT TRỰC TIẾP' : 'BUỔI PHÁT ĐÃ DỪNG'}
           </span>
         </div>
       </div>
@@ -251,7 +274,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
             <Player
               item={{
                 ...streamItem,
-                live: true,
+                live: Boolean(streamItem.is_live),
               }}
               hlsUrl={streamItem.hls_url || streamItem.hlsUrl}
             />
@@ -298,6 +321,7 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
               <button
                 className={`action-pill ${hearted ? 'active-like' : ''} ${hearting ? 'scale-110' : ''}`}
                 onClick={handleHeart}
+                disabled={!streamItem.is_live}
               >
                 <Heart size={16} fill={hearted ? 'currentColor' : 'none'} className={hearted ? 'text-rose-500' : ''} />
                 <span>{heartCount.toLocaleString()} Lượt tim</span>
@@ -376,6 +400,8 @@ export function LiveRoomView({ id }: LiveRoomViewProps) {
         <aside className="watch-sidebar">
           <div className="watch-chat-col h-full">
             <ChatPanel
+              key={`${streamItem.id}:${streamItem.started_at || ''}`}
+              isLive={Boolean(streamItem.is_live)}
               streamId={streamItem.id}
               viewersCount={viewersCount}
               onHeartBroadcast={handleHeartBroadcast}
