@@ -83,17 +83,11 @@ export const authApi = {
   },
 
   updateProfile: async (data: { username?: string; email?: string; avatar?: string }) => {
+    // A failed save must surface as an error (the caller shows a toast), not
+    // as a locally invented profile that looks saved but is not.
     const updated = await apiFetch<UserProfile>('/user/profile', {
       method: 'PUT',
       body: JSON.stringify(data),
-    }).catch(() => {
-      // Fallback local state update
-      return {
-        ...(cachedProfile || { id: 'usr_demo', created_at: new Date().toISOString() }),
-        username: data.username || cachedProfile?.username || 'Streamer Pro',
-        email: data.email || cachedProfile?.email || 'streamer@pipevid.com',
-        avatar: data.avatar !== undefined ? data.avatar : (cachedProfile?.avatar || ''),
-      } as UserProfile
     })
 
     if (data.avatar && (!updated || !updated.avatar)) {

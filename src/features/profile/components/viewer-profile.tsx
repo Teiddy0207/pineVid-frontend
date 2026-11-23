@@ -123,13 +123,13 @@ export function ViewerProfile() {
   const libraryTab: LibraryTab | null = activeTab === 'preferences' ? null : activeTab
   const libraryErrorText = activeTab === 'history' ? 'Không thể tải lịch sử xem. Vui lòng thử lại.' : activeTab === 'saved' ? 'Không thể tải video đã lưu. Vui lòng thử lại.' : 'Không thể tải kênh đang theo dõi. Vui lòng thử lại.'
 
-  const username = profile?.username || 'Streamer Pro'
-  const email = profile?.email || 'streamer@pipevid.com'
+  const username = profile?.username || ''
+  const email = profile?.email || ''
   const initials = username.slice(0, 2).toUpperCase()
 
   const handleOpenEdit = () => {
-    setEditUsername(profile?.username || 'Streamer Pro')
-    setEditEmail(profile?.email || 'streamer@pipevid.com')
+    setEditUsername(profile?.username || '')
+    setEditEmail(profile?.email || '')
     setEditAvatar(profile?.avatar || '')
     setIsEditing(true)
   }
