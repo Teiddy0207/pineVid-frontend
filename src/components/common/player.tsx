@@ -178,6 +178,10 @@ export function Player({
       hlsInstance = new Hls({
         enableWorker: true,
         lowLatencyMode: true,
+        // Start at the lowest rendition (hls.js sorts levels by bitrate, so 0 = 480p);
+        // ABR moves up to 720p once bandwidth is measured. Avoids the ~11 s startup
+        // stall on slow links (abr_check.js, 1.2 Mbit/s, 25/11/2026).
+        startLevel: isLivestream ? undefined : 0,
         manifestLoadingTimeOut: 4000,
         manifestLoadingMaxRetry: isLivestream ? 6 : 1,
         manifestLoadingRetryDelay: 2000,
